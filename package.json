@@ -1,0 +1,25 @@
+{
+  "name": "mepos-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Multi-product restaurant management ecosystem",
+  "workspaces": [
+    "mepos-platform/packages/*",
+    "mepos-platform/apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "dev": "npm run dev --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "dev:stock": "cd mepos-platform/apps/mepos-stock && npm run dev",
+    "dev:caisse": "cd mepos-platform/apps/mepos-caisse && npm run dev"
+  },
+  "devDependencies": {
+    "prettier": "^3.2.0",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

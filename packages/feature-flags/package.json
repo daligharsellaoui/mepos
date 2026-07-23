@@ -1,0 +1,11 @@
+{
+  "name": "@mepos/feature-flags",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Feature flag system with runtime toggles and Vue composable",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

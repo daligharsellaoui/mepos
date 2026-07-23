@@ -1,0 +1,12 @@
+{
+  "name": "@mepos/shared-types",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Shared TypeScript interfaces and DTOs",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

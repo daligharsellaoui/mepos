@@ -1,0 +1,14 @@
+{
+  "name": "mepos-stock",
+  "version": "4.1.0",
+  "private": true,
+  "description": "mePOS Stock — Inventory & Recipe Management",
+  "scripts": {
+    "build": "cd backend && npm run build",
+    "dev": "concurrently \"cd backend && npm run dev\" \"cd frontend && npm run dev\"",
+    "test": "cd backend && npm test"
+  },
+  "workspaces": {
+    "nohoist": ["**"]
+  }
+}

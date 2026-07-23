@@ -1,0 +1,14 @@
+{
+  "name": "@mepos/validation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Validation rules and form validators",
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@mepos/constants": "*"
+  },
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

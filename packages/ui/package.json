@@ -1,0 +1,21 @@
+{
+  "name": "@mepos/ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Shared Vue 3 component library and design system CSS",
+  "type": "module",
+  "main": "src/index.js",
+  "style": "src/design-system.css",
+  "exports": {
+    ".": "./src/index.js",
+    "./design-system.css": "./src/design-system.css",
+    "./src/*": "./src/*"
+  },
+  "dependencies": {
+    "@mepos/icons": "*",
+    "@mepos/utils": "*"
+  },
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

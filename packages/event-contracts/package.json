@@ -1,0 +1,14 @@
+{
+  "name": "@mepos/event-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Typed event payloads and contracts",
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@mepos/constants": "*"
+  },
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

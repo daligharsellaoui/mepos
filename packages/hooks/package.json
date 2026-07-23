@@ -1,0 +1,14 @@
+{
+  "name": "@mepos/hooks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Shared Vue hooks (re-exports composables)",
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@mepos/composables": "*"
+  },
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

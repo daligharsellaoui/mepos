@@ -1,0 +1,14 @@
+{
+  "name": "@mepos/permissions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — RBAC, role hierarchy, permission guards",
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@mepos/constants": "*"
+  },
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

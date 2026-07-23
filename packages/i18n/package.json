@@ -1,0 +1,14 @@
+{
+  "name": "@mepos/i18n",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Internationalization (French/English)",
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@mepos/constants": "*"
+  },
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

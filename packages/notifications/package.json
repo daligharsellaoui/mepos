@@ -1,0 +1,16 @@
+{
+  "name": "@mepos/notifications",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — Shared notification system (SSE, Web Push, UI)",
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@mepos/ui": "*",
+    "@mepos/websocket": "*",
+    "@mepos/api-client": "*"
+  },
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}

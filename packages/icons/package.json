@@ -1,0 +1,11 @@
+{
+  "name": "@mepos/icons",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Platform — SVG Icon library",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "echo 'No tests yet'"
+  }
+}
