@@ -223,6 +223,117 @@ export function buildErrorEvent(error, context, tenantId) {
   }
 }
 
+// ── Platform Event Payload Builders (Backoffice) ──
+
+export function buildPlatformTenantEvent(eventType, tenant, performedBy) {
+  return {
+    eventType,
+    tenantId: tenant.id,
+    entityType: 'platform_tenant',
+    entityId: tenant.id,
+    data: {
+      id: tenant.id,
+      name: tenant.restaurant_name,
+      subdomain: tenant.subdomain,
+      status: tenant.status,
+      plan: tenant.plan,
+    },
+    performedBy,
+    timestamp: new Date().toISOString(),
+  }
+}
+
+export function buildPlatformSubscriptionEvent(eventType, subscription, performedBy) {
+  return {
+    eventType,
+    tenantId: subscription.tenant_id,
+    entityType: 'platform_subscription',
+    entityId: subscription.id,
+    data: {
+      id: subscription.id,
+      tenant_id: subscription.tenant_id,
+      plan: subscription.plan,
+      status: subscription.status,
+      start_date: subscription.start_date,
+      end_date: subscription.end_date,
+    },
+    performedBy,
+    timestamp: new Date().toISOString(),
+  }
+}
+
+export function buildPlatformPlanEvent(eventType, plan, performedBy) {
+  return {
+    eventType,
+    entityType: 'platform_plan',
+    entityId: plan.id,
+    data: {
+      id: plan.id,
+      name: plan.name,
+      tier: plan.tier,
+      price: plan.price,
+      is_active: plan.is_active,
+    },
+    performedBy,
+    timestamp: new Date().toISOString(),
+  }
+}
+
+export function buildPlatformUserEvent(eventType, platformUser, performedBy) {
+  return {
+    eventType,
+    entityType: 'platform_user',
+    entityId: platformUser.id,
+    data: {
+      id: platformUser.id,
+      email: platformUser.email,
+      role: platformUser.role,
+      is_active: platformUser.is_active,
+    },
+    performedBy,
+    timestamp: new Date().toISOString(),
+  }
+}
+
+export function buildPlatformFeatureFlagEvent(eventType, flag, tenantId, performedBy) {
+  return {
+    eventType,
+    tenantId,
+    entityType: 'platform_feature_flag',
+    entityId: flag.key,
+    data: {
+      key: flag.key,
+      enabled: flag.enabled,
+      scope: flag.scope,
+    },
+    performedBy,
+    timestamp: new Date().toISOString(),
+  }
+}
+
+export function buildPlatformSupportImpersonationEvent(tenantId, supportUserId, targetUserId) {
+  return {
+    eventType: 'platform.support.impersonation',
+    tenantId,
+    entityType: 'platform_impersonation',
+    data: {
+      supportUserId,
+      targetUserId,
+    },
+    timestamp: new Date().toISOString(),
+  }
+}
+
+export function buildPlatformSettingsEvent(eventType, settings, performedBy) {
+  return {
+    eventType,
+    entityType: 'platform_settings',
+    data: settings,
+    performedBy,
+    timestamp: new Date().toISOString(),
+  }
+}
+
 // ── Event Type Validation ──
 
 /**

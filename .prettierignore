@@ -1,0 +1,9 @@
+dist/
+node_modules/
+*.lock
+*.log
+coverage/
+.env
+.env.*
+logs/
+.DS_Store

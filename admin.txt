@@ -1,0 +1,736 @@
+You are a Principal SaaS Architect, Enterprise Software Architect, Multi-Tenant Architect, Platform Engineer, Senior Backend Engineer, Senior Frontend Engineer, and UX Architect.
+
+Your mission is to create a brand-new application called **mePOS Backoffice** inside the mePOS Platform monorepo.
+
+IMPORTANT
+
+DO NOT modify existing applications until the architecture has been analyzed.
+
+DO NOT duplicate authentication, UI components, permissions, API clients, design system or utilities.
+
+Reuse the shared platform packages created previously.
+
+====================================================================
+PHASE 0 — COMPLETE PLATFORM AUDIT
+====================================================================
+
+Analyze the entire mePOS Platform.
+
+Review
+
+• apps/mepos-stock
+• apps/mepos-caisse
+• packages/*
+• authentication
+• RBAC
+• multi-tenancy
+• API architecture
+• event contracts
+• shared components
+• design system
+• database
+• websocket
+• notification system
+• activity journal
+• logging
+• configuration
+• build process
+
+Produce a complete architecture report.
+
+Identify
+
+• reusable packages
+• reusable layouts
+• reusable tables
+• reusable forms
+• reusable dialogs
+• shared APIs
+• opportunities for improvement
+
+DO NOT start implementation before analysis.
+
+====================================================================
+OBJECTIVE
+====================================================================
+
+Create a completely new application
+
+apps/mepos-backoffice
+
+This application is NOT used by restaurant employees.
+
+It is used only by the mePOS company to operate the SaaS platform.
+
+It manages every tenant, every subscription, every platform feature and every deployment.
+
+====================================================================
+TECH STACK
+====================================================================
+
+Vue 3
+
+Composition API
+
+JavaScript
+
+Pinia
+
+Vue Router
+
+Vite
+
+Shared Design System
+
+Shared API Client
+
+Shared Auth
+
+Shared Permissions
+
+Shared Theme
+
+Shared Components
+
+Shared Validation
+
+Shared Event Contracts
+
+====================================================================
+APPLICATION STRUCTURE
+====================================================================
+
+apps/
+
+    mepos-backoffice/
+
+        src/
+
+            pages/
+
+            components/
+
+            layouts/
+
+            router/
+
+            stores/
+
+            services/
+
+            composables/
+
+            api/
+
+            constants/
+
+            assets/
+
+            locales/
+
+            utils/
+
+====================================================================
+MAIN NAVIGATION
+====================================================================
+
+Dashboard
+
+Tenants
+
+Subscriptions
+
+Plans
+
+Users
+
+Roles
+
+Agents
+
+Products
+
+Platform Analytics
+
+Notifications
+
+Support
+
+Audit Logs
+
+System Health
+
+Feature Flags
+
+AI Usage
+
+Settings
+
+====================================================================
+TENANT MANAGEMENT
+====================================================================
+
+Implement complete tenant administration.
+
+Each tenant displays
+
+Restaurant Name
+
+Subdomain
+
+Custom Domain
+
+Status
+
+Plan
+
+Trial
+
+Subscription
+
+Created Date
+
+Expiration
+
+Owner
+
+Database
+
+Storage
+
+Active Users
+
+Branches (future)
+
+Last Login
+
+Sync Agent Status
+
+POS Type
+
+Current Version
+
+Actions
+
+Create
+
+Suspend
+
+Reactivate
+
+Delete
+
+Impersonate
+
+Reset Trial
+
+Reset Password
+
+Extend Subscription
+
+Change Plan
+
+Enable Features
+
+Disable Features
+
+====================================================================
+TENANT DETAILS
+====================================================================
+
+Detailed tenant page.
+
+Overview
+
+Subscription
+
+Users
+
+Restaurants
+
+Warehouses
+
+Sync Agents
+
+Storage
+
+API Usage
+
+AI Usage
+
+Notifications
+
+Activity
+
+Audit Logs
+
+Settings
+
+License
+
+====================================================================
+PLANS
+====================================================================
+
+Manage platform plans.
+
+Examples
+
+Starter
+
+Professional
+
+Enterprise
+
+Custom
+
+Each plan manages
+
+Modules
+
+Storage
+
+Users
+
+Warehouses
+
+AI Credits
+
+Sync Agents
+
+Branches
+
+POS Enabled
+
+API Access
+
+Support Level
+
+Feature Flags
+
+====================================================================
+FEATURE FLAGS
+====================================================================
+
+Platform feature management.
+
+Examples
+
+Inventory
+
+Forecast
+
+POS
+
+CRM
+
+AI
+
+Kitchen Display
+
+Analytics
+
+Suppliers
+
+Purchases
+
+Batches
+
+Offline Mode
+
+Loyalty
+
+Delivery
+
+Reservations
+
+Can be enabled
+
+Per Plan
+
+Per Tenant
+
+Per Trial
+
+====================================================================
+PLATFORM USERS
+====================================================================
+
+Manage internal mePOS staff.
+
+Roles
+
+Super Admin
+
+Support
+
+Sales
+
+Developer
+
+Billing
+
+Read Only
+
+Support impersonation.
+
+====================================================================
+SUBSCRIPTIONS
+====================================================================
+
+Subscription management.
+
+Status
+
+Trial
+
+Active
+
+Suspended
+
+Expired
+
+Cancelled
+
+Payment Pending
+
+History
+
+Invoices
+
+Renewals
+
+====================================================================
+SYNC AGENTS
+====================================================================
+
+Platform-wide monitoring.
+
+Display
+
+Tenant
+
+Restaurant
+
+Agent Version
+
+Status
+
+Last Sync
+
+Database Mode
+
+API Mode
+
+Errors
+
+Latency
+
+Queue
+
+Reconnect
+
+====================================================================
+SYSTEM HEALTH
+====================================================================
+
+Platform monitoring.
+
+Database
+
+API
+
+Storage
+
+Redis
+
+WebSocket
+
+Workers
+
+Queues
+
+Notifications
+
+Cron Jobs
+
+Background Jobs
+
+Connected Agents
+
+Connected POS
+
+====================================================================
+AUDIT LOGS
+====================================================================
+
+Global immutable audit logs.
+
+Every platform action.
+
+Tenant created
+
+Tenant suspended
+
+Plan changed
+
+User invited
+
+Permission updated
+
+Feature enabled
+
+Subscription renewed
+
+Support impersonation
+
+Everything searchable.
+
+====================================================================
+PLATFORM ANALYTICS
+====================================================================
+
+KPIs
+
+Active Tenants
+
+MRR
+
+ARR
+
+Trial Conversion
+
+Active Users
+
+Storage Used
+
+API Calls
+
+AI Usage
+
+Connected Agents
+
+Most Used Modules
+
+Revenue by Plan
+
+Growth
+
+====================================================================
+SUPPORT CENTER
+====================================================================
+
+Support tools.
+
+Tenant search
+
+Impersonation
+
+Session viewer
+
+Logs
+
+Notifications
+
+Error reports
+
+Health
+
+====================================================================
+AI USAGE
+====================================================================
+
+Per Tenant
+
+Tokens
+
+Credits
+
+Requests
+
+Average latency
+
+Cost estimation
+
+Models used
+
+====================================================================
+NOTIFICATION CENTER
+====================================================================
+
+Platform notifications.
+
+System maintenance
+
+Platform incidents
+
+Expired subscriptions
+
+Failed agents
+
+Failed backups
+
+====================================================================
+RBAC
+====================================================================
+
+Separate from restaurant RBAC.
+
+Platform Roles
+
+Super Admin
+
+Support
+
+Sales
+
+Finance
+
+Developer
+
+Read Only
+
+Restaurant users must NEVER access Backoffice.
+
+====================================================================
+MULTI TENANCY
+====================================================================
+
+Backoffice is tenant-aware but platform-scoped.
+
+It can view all tenants.
+
+Restaurant applications can only access their own tenant.
+
+Never break tenant isolation.
+
+====================================================================
+UI
+====================================================================
+
+Premium enterprise SaaS dashboard.
+
+Inspired by
+
+Stripe Dashboard
+
+Linear
+
+Vercel
+
+Supabase
+
+Railway
+
+Clerk
+
+Microsoft Azure
+
+Google Cloud Console
+
+Modern
+
+Professional
+
+Responsive
+
+Consistent with shared design system.
+
+====================================================================
+SEED
+====================================================================
+
+Generate realistic SaaS demo data.
+
+50+ tenants
+
+Different plans
+
+Expired trials
+
+Suspended tenants
+
+Enterprise tenants
+
+Agents
+
+Subscriptions
+
+AI usage
+
+Revenue
+
+Analytics
+
+====================================================================
+DOCUMENTATION
+====================================================================
+
+Generate
+
+Architecture
+
+Folder structure
+
+Database changes
+
+API endpoints
+
+Permission matrix
+
+Feature flag architecture
+
+Deployment architecture
+
+Tenant lifecycle
+
+Subscription lifecycle
+
+====================================================================
+VALIDATION
+====================================================================
+
+Verify
+
+✓ Shared packages reused
+
+✓ No duplicated code
+
+✓ Shared authentication
+
+✓ Shared permissions
+
+✓ Shared design system
+
+✓ Shared API client
+
+✓ Shared event contracts
+
+✓ Tenant isolation preserved
+
+✓ Existing Stock still builds
+
+✓ Existing Caisse still builds
+
+✓ Platform remains modular
+
+====================================================================
+FINAL DELIVERABLE
+====================================================================
+
+Produce
+
+1. Architecture report
+2. Component inventory
+3. Folder structure
+4. Backend additions
+5. Frontend additions
+6. Database changes
+7. API endpoints
+8. Permission model
+9. Feature flag system
+10. Subscription architecture
+11. Tenant lifecycle
+12. Future roadmap
+
+The final result should establish **mePOS Backoffice** as the central administration portal of the entire mePOS ecosystem, capable of managing every tenant, every application, every subscription and every platform service while sharing the common platform architecture and reusable packages.

@@ -2,22 +2,39 @@
   "name": "mepos-platform",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "mePOS Platform — Multi-product restaurant management ecosystem",
   "workspaces": [
-    "mepos-platform/packages/*",
-    "mepos-platform/apps/*"
+    "packages/*",
+    "apps/mepos-caisse",
+    "apps/mepos-stock/frontend",
+    "apps/mepos-stock/backend",
+    "apps/mepos-backoffice",
+    "apps/mepos-backoffice/backend"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "dev": "npm run dev --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
-    "dev:stock": "cd mepos-platform/apps/mepos-stock && npm run dev",
-    "dev:caisse": "cd mepos-platform/apps/mepos-caisse && npm run dev"
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "dev:stock:frontend": "cd apps/mepos-stock/frontend && npm run dev",
+    "dev:stock:backend": "cd apps/mepos-stock/backend && npm run dev",
+    "dev:caisse": "cd apps/mepos-caisse && npm run dev",
+    "dev:backoffice": "cd apps/mepos-backoffice && npm run dev",
+    "dev:backoffice:backend": "cd apps/mepos-backoffice/backend && npm run dev"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.7.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-vue": "^10.10.0",
+    "globals": "^17.7.0",
     "prettier": "^3.2.0",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "typescript-eslint": "^8.65.0"
   },
   "engines": {
     "node": ">=18"

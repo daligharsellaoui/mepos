@@ -1,0 +1,691 @@
+# mePOS Caisse — Waiter PIN Workflow + Waiter Login Workflow
+
+You are refactoring the POS workflow to support restaurant operations with multiple waiters while keeping the application secure and easy to use.
+
+This is NOT just a UI change. It requires a new authentication flow, RBAC updates, routing changes, backend APIs, audit tracking, and database modifications.
+
+The architecture must remain clean, modular, scalable and future-proof.
+
+---
+
+# Objective
+
+Support two workflows simultaneously:
+
+1. Fast PIN workflow (shared POS terminal)
+2. Waiter login workflow (personal device or dedicated terminal)
+
+Both workflows must produce the exact same business result.
+
+Every order, payment, reservation and action must always be associated with the waiter who performed it.
+
+---
+
+# New Role
+
+Create a new role:
+
+WAITER
+
+Permissions should be granular using the existing RBAC system.
+
+Waiters must never gain access to administration.
+
+---
+
+# Roles
+
+ADMIN
+- Full access
+- Settings
+- Reports
+- Users
+- Products
+- Categories
+- Configuration
+- Dashboard
+- Waiter management
+- Manager PIN mode
+- Everything
+
+MANAGER
+- Restaurant operations
+- Tables
+- Orders
+- Kitchen
+- Payments
+- Refunds
+- Shift
+- PIN terminal mode
+- NO user creation
+- NO reports editing
+- NO system settings
+
+WAITER
+- Tables
+- Reservations
+- Orders
+- Payments (if enabled)
+- Customer lookup
+- Cannot access reports
+- Cannot access users
+- Cannot access settings
+
+---
+
+# Waiter Entity
+
+Every waiter has
+
+id
+
+firstName
+
+lastName
+
+displayName
+
+avatar
+
+pin (hashed)
+
+username (optional)
+
+password (hashed optional)
+
+active
+
+createdAt
+
+updatedAt
+
+lastLogin
+
+permissions
+
+Can authenticate either by
+
+PIN
+
+or
+
+username/password
+
+depending on configuration.
+
+---
+
+# Admin Features
+
+Create Waiter
+
+Edit Waiter
+
+Disable Waiter
+
+Reset PIN
+
+Reset Password
+
+Assign permissions
+
+Choose authentication method
+
+PIN only
+
+Username/password
+
+Both
+
+Search waiters
+
+See activity
+
+Orders served
+
+Revenue
+
+Tips (future)
+
+Payments
+
+Reservations
+
+Last login
+
+Current status
+
+---
+
+# Workflow 1
+Manager PIN Terminal Mode
+
+Manager logs in normally.
+
+Manager enables
+
+Restaurant Terminal Mode
+
+The application becomes locked into waiter mode.
+
+Replace the normal navigation completely.
+
+Display ONLY
+
+Restaurant logo
+
+Current time
+
+10-digit numeric keypad
+
+PIN field
+
+Large buttons
+
+Dark elegant interface
+
+No menu
+
+No settings
+
+No browser navigation
+
+No logout
+
+No access to anything else.
+
+Only PIN login.
+
+---
+
+# Waiter PIN Login
+
+Waiter enters PIN.
+
+Authenticate.
+
+If valid
+
+Load waiter session.
+
+Navigate directly to
+
+Tables screen.
+
+---
+
+# Table Screen
+
+Beautiful restaurant floor.
+
+Display
+
+Available
+
+Occupied
+
+Reserved
+
+Cleaning
+
+Disabled
+
+Table states.
+
+Each table displays
+
+Number
+
+Capacity
+
+Current amount
+
+Time occupied
+
+Current waiter
+
+Kitchen status
+
+Outstanding items
+
+Selecting a table opens
+
+Order screen.
+
+---
+
+# Order Workflow
+
+Preferred flow
+
+Tables
+
+↓
+
+Order
+
+↓
+
+Kitchen
+
+↓
+
+Payment
+
+↓
+
+Back to PIN
+
+Every created order stores
+
+waiterId
+
+waiterName
+
+createdBy
+
+updatedBy
+
+timestamps
+
+Payment also stores
+
+paidByWaiter
+
+---
+
+# Automatic Logout
+
+After order completion
+
+or
+
+After inactivity
+
+Default timeout
+
+5 minutes
+
+Automatically
+
+Save everything.
+
+Close waiter session.
+
+Return to PIN screen.
+
+Manager session remains alive.
+
+This is NOT a full logout.
+
+Only waiter context ends.
+
+---
+
+# Workflow 2
+Waiter Personal Login
+
+Waiter may also login normally.
+
+Authentication
+
+Username
+
+Password
+
+After login
+
+Open waiter dashboard.
+
+Default landing page
+
+Tables.
+
+Navigation
+
+Tables
+
+Orders
+
+Reservations
+
+Kitchen (optional)
+
+Payments
+
+Profile
+
+Nothing else.
+
+---
+
+# Reservation Workflow
+
+Waiter may
+
+Create reservation
+
+Assign table
+
+Move reservation
+
+Check-in
+
+Cancel
+
+Preferred workflow
+
+Reservation
+
+↓
+
+Assign table
+
+↓
+
+Open order
+
+↓
+
+Kitchen
+
+↓
+
+Payment
+
+---
+
+# Payment
+
+Payment can happen
+
+Inside waiter login
+
+OR
+
+Inside PIN workflow.
+
+When payment completes
+
+Associate
+
+paidByWaiter
+
+paymentTimestamp
+
+terminalId
+
+receipt
+
+Shift
+
+---
+
+# Manager Unlock
+
+PIN interface must NEVER expose administration.
+
+To exit PIN mode
+
+Manager password must be entered again.
+
+NOT PIN.
+
+Display
+
+Manager password dialog
+
+Verify credentials.
+
+Only then restore normal application.
+
+---
+
+# Kitchen
+
+Kitchen sees
+
+Table
+
+Order
+
+Items
+
+Status
+
+Priority
+
+Waiter
+
+Time
+
+Updates propagate in real time.
+
+---
+
+# Manager Overview
+
+Manager can monitor
+
+Live tables
+
+Live waiters
+
+Kitchen
+
+Payments
+
+Reservations
+
+Occupied tables
+
+Revenue today
+
+Orders today
+
+Average ticket
+
+Open orders
+
+Kitchen delays
+
+No editing users.
+
+No administration.
+
+---
+
+# Admin Only
+
+Dashboard
+
+Reports
+
+Analytics
+
+Users
+
+Waiters
+
+Products
+
+Inventory
+
+Settings
+
+Taxes
+
+Printers
+
+Permissions
+
+Restaurant configuration
+
+Subscription
+
+Backups
+
+Everything administrative.
+
+Never accessible by waiter.
+
+---
+
+# Database Changes
+
+Create
+
+Waiter
+
+WaiterSession
+
+Terminal
+
+TerminalSession
+
+Shift
+
+OrderAudit
+
+PaymentAudit
+
+ReservationAudit
+
+Every important action must be auditable.
+
+Store
+
+who
+
+when
+
+terminal
+
+before
+
+after
+
+ip
+
+device
+
+---
+
+# Session Model
+
+Support nested sessions.
+
+Manager session
+
+↓
+
+Waiter session
+
+Manager remains authenticated.
+
+Waiter sessions begin/end repeatedly.
+
+This avoids logging the manager in every few minutes.
+
+---
+
+# Security
+
+Hash PINs.
+
+Never store plaintext.
+
+Support
+
+4–8 digit PIN
+
+Rate limiting
+
+PIN retry limits
+
+Temporary lockout
+
+Audit failed attempts.
+
+---
+
+# Future Ready
+
+Design architecture for
+
+Tips
+
+Shift opening
+
+Shift closing
+
+Cash drawer
+
+Multiple terminals
+
+Kitchen displays
+
+QR ordering
+
+Mobile waiter
+
+Offline mode
+
+Delivery
+
+Takeaway
+
+Loyalty
+
+Gift cards
+
+Split payments
+
+Partial payments
+
+Multi-currency
+
+without requiring major refactoring.
+
+---
+
+# UI/UX
+
+Design should feel like a modern premium restaurant POS.
+
+Fast.
+
+Large touch targets.
+
+Optimized for tablets.
+
+Minimal clicks.
+
+Fluid transitions.
+
+Beautiful table map.
+
+Clear kitchen indicators.
+
+Elegant payment flow.
+
+Premium typography.
+
+Dark mode first.
+
+Responsive for tablets and desktop.
+
+---
+
+# Technical Requirements
+
+- Refactor authentication to support nested manager/waiter sessions.
+- Extend RBAC with the WAITER role and granular permissions.
+- Add all required database migrations and Prisma models.
+- Update backend APIs to track `waiterId` on orders, reservations, and payments.
+- Protect all routes with permission-based guards.
+- Ensure every action is fully auditable.
+- Maintain backward compatibility where possible.
+- Write clean, modular, well-documented code.
+- Do not break existing cashier functionality; migrate it to the new architecture.
+- Reuse existing components when appropriate, but create dedicated components for the PIN terminal, table map, waiter management, and session handling.

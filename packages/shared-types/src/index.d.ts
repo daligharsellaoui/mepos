@@ -603,7 +603,224 @@ export interface SseConnectedEvent {
   message: string
 }
 
-// ── Push Subscription ──
+// ── Platform Types (Backoffice) ──
+
+export interface PlatformUser {
+  id: number
+  email: string
+  password_hash?: string
+  first_name: string
+  last_name: string
+  role: string
+  is_active: boolean
+  avatar_url?: string
+  last_login_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface PlatformRole {
+  id: number
+  name: string
+  key: string
+  description?: string
+  permissions: string[]
+  is_system_role: boolean
+  created_at: string
+}
+
+export interface PlatformJwtPayload {
+  id: number
+  email: string
+  role: string
+  iat?: number
+  exp?: number
+}
+
+export interface PlatformTenant {
+  id: number
+  uuid: string
+  restaurant_name: string
+  subdomain: string
+  custom_domain?: string
+  status: string
+  plan: string
+  trial_ends_at?: string
+  subscription_id?: number
+  created_at: string
+  expires_at?: string
+  owner_id?: number
+  owner_name?: string
+  database_name?: string
+  storage_used_mb: number
+  active_users: number
+  branches_count: number
+  last_login_at?: string
+  agent_status?: string
+  pos_type?: string
+  current_version?: string
+}
+
+export interface PlatformPlan {
+  id: number
+  name: string
+  tier: string
+  description?: string
+  price_monthly: number
+  price_yearly: number
+  currency: string
+  max_users: number
+  max_warehouses: number
+  max_agents: number
+  max_branches: number
+  storage_gb: number
+  ai_credits: number
+  pos_enabled: boolean
+  api_access: boolean
+  support_level: string
+  modules: string[]
+  feature_flags: string[]
+  is_active: boolean
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+
+export interface PlatformSubscription {
+  id: number
+  tenant_id: number
+  plan_id: number
+  plan_name?: string
+  status: string
+  start_date: string
+  end_date?: string
+  trial_ends_at?: string
+  auto_renew: boolean
+  billing_cycle: string
+  price: number
+  currency: string
+  payment_method?: string
+  notes?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface SubscriptionInvoice {
+  id: number
+  subscription_id: number
+  tenant_id: number
+  invoice_number: string
+  amount: number
+  currency: string
+  status: string
+  due_date: string
+  paid_at?: string
+  items: any[]
+  created_at: string
+}
+
+export interface PlatformAnalytics {
+  active_tenants: number
+  mrr: number
+  arr: number
+  trial_conversion_rate: number
+  active_users_total: number
+  storage_used_gb: number
+  api_calls_total: number
+  ai_usage_total: number
+  connected_agents: number
+  revenue_by_plan: Record<string, number>
+  growth_percent: number
+  most_used_modules: string[]
+  period: string
+}
+
+export interface SystemHealth {
+  database: { status: string; latency_ms: number; connections: number }
+  api: { status: string; uptime: number; requests_per_minute: number }
+  storage: { status: string; used_gb: number; total_gb: number }
+  redis: { status: string; latency_ms: number }
+  websocket: { status: string; connections: number }
+  workers: { status: string; active: number; queued: number }
+  queues: { status: string; depth: number }
+  notifications: { status: string; sent_today: number }
+  cron_jobs: { status: string; last_run: string }
+  background_jobs: { status: string; active: number }
+  connected_agents: number
+  connected_pos: number
+  last_updated: string
+}
+
+export interface PlatformAuditLogEntry {
+  id: number
+  event_type: string
+  tenant_id?: number
+  tenant_name?: string
+  entity_type: string
+  entity_id?: string
+  performed_by_id?: number
+  performed_by_name?: string
+  performed_by_role?: string
+  severity: string
+  title: string
+  description?: string
+  metadata: Record<string, any>
+  ip_address?: string
+  occurred_at: string
+}
+
+export interface PlatformFeatureFlag {
+  key: string
+  name: string
+  description: string
+  enabled: boolean
+  scope: 'plan' | 'tenant' | 'trial' | 'global'
+  applies_to_plans?: string[]
+  applies_to_tenants?: number[]
+  category: string
+  stage: string
+  created_at: string
+  updated_at: string
+}
+
+export interface PlatformAiUsage {
+  tenant_id: number
+  tenant_name: string
+  tokens_used: number
+  credits_used: number
+  requests_count: number
+  avg_latency_ms: number
+  cost_estimate: number
+  models_used: string[]
+  period: string
+}
+
+export interface PlatformSupportTicket {
+  id: number
+  tenant_id: number
+  tenant_name?: string
+  subject: string
+  description: string
+  status: string
+  priority: string
+  assigned_to?: number
+  created_by: number
+  created_at: string
+  updated_at: string
+}
+
+export interface PlatformNotification {
+  id: number
+  type: string
+  priority: string
+  title: string
+  message?: string
+  scope: 'global' | 'tenant'
+  tenant_id?: number
+  created_by: number
+  created_at: string
+  expires_at?: string
+}
 export interface PushSubscriptionKeys {
   p256dh: string
   auth: string

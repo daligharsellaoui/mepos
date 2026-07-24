@@ -1,0 +1,44 @@
+{
+  "name": "mepos-backoffice",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mePOS Backoffice — Platform administration portal",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "vue": "^3.5.0",
+    "vue-router": "^4.4.0",
+    "pinia": "^2.2.0",
+    "axios": "^1.7.0",
+    "@mepos/ui": "*",
+    "@mepos/api-client": "*",
+    "@mepos/auth": "*",
+    "@mepos/permissions": "*",
+    "@mepos/constants": "*",
+    "@mepos/theme": "*",
+    "@mepos/icons": "*",
+    "@mepos/composables": "*",
+    "@mepos/notifications": "*",
+    "@mepos/websocket": "*",
+    "@mepos/validation": "*",
+    "@mepos/utils": "*",
+    "@mepos/i18n": "*",
+    "@mepos/config": "*",
+    "@mepos/event-contracts": "*",
+    "@mepos/feature-flags": "*",
+    "chart.js": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.1.0",
+    "vite": "^6.0.0",
+    "vitest": "^4.1.10",
+    "eslint": "^10.3.0",
+    "eslint-plugin-vue": "^10.9.2"
+  }
+}

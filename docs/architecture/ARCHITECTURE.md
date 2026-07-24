@@ -33,6 +33,25 @@ mepos-platform/
 
 ---
 
+## Architecture Diagrams
+
+Comprehensive Mermaid diagrams are available in the `diagrams/` directory:
+
+| Diagram | File | Description |
+|---------|------|-------------|
+| System Overview | [`diagrams/system-overview.md`](./diagrams/system-overview.md) | High-level component view — apps, packages, backend, data stores, external actors |
+| Deployment | [`diagrams/deployment.md`](./diagrams/deployment.md) | Docker Compose architecture — nginx, Express, PostgreSQL, ports, network |
+| Package Dependencies | [`diagrams/package-dependencies.md`](./diagrams/package-dependencies.md) | Full dependency graph across all 18 @mepos/* packages and 2 applications |
+| Authentication Flow | [`diagrams/auth-flow.md`](./diagrams/auth-flow.md) | Login sequence, JWT middleware chain, token lifecycle |
+| Multi-Tenant Isolation | [`diagrams/multi-tenant.md`](./diagrams/multi-tenant.md) | Tenant-scoped data model, query isolation, middleware flow |
+| Event Flow | [`diagrams/event-flow.md`](./diagrams/event-flow.md) | EventEmitter sources, event types, handlers, and outputs |
+| POS Order Flow | [`diagrams/pos-order-flow.md`](./diagrams/pos-order-flow.md) | Order creation → kitchen → payment state machine + sequence |
+| Stock Flows | [`diagrams/stock-flows.md`](./diagrams/stock-flows.md) | Loss management, transfer workflow, recipe costing, forecast engine |
+| Sync Agent Flow | [`diagrams/sync-agent-flow.md`](./diagrams/sync-agent-flow.md) | External POS sync pipeline: poll → transform → map → import |
+| Request Lifecycle | [`diagrams/request-lifecycle.md`](./diagrams/request-lifecycle.md) | Full request path: nginx → security → auth → route → service → db → response |
+
+---
+
 ## Package Dependency Graph
 
 ```

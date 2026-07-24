@@ -190,6 +190,78 @@ export const FLAGS = {
     category: 'platform',
     stage: 'beta',
   },
+
+  // ── Platform Feature Flags (Backoffice) ──
+  PLATFORM_ANALYTICS: {
+    key: 'platform_analytics',
+    default: true,
+    description: 'Platform analytics dashboard with KPIs',
+    category: 'platform',
+    stage: 'ga',
+  },
+  SYSTEM_HEALTH: {
+    key: 'system_health',
+    default: true,
+    description: 'System health monitoring dashboard',
+    category: 'platform',
+    stage: 'ga',
+  },
+  AUDIT_LOGS: {
+    key: 'audit_logs',
+    default: true,
+    description: 'Global audit log viewer',
+    category: 'platform',
+    stage: 'ga',
+  },
+  AI_USAGE_DASHBOARD: {
+    key: 'ai_usage_dashboard',
+    default: true,
+    description: 'AI usage monitoring per tenant',
+    category: 'platform',
+    stage: 'ga',
+  },
+  SUPPORT_CENTER: {
+    key: 'support_center',
+    default: true,
+    description: 'Support center with impersonation and session viewer',
+    category: 'platform',
+    stage: 'ga',
+  },
+  NOTIFICATION_CENTER: {
+    key: 'notification_center',
+    default: true,
+    description: 'Platform notification center',
+    category: 'platform',
+    stage: 'ga',
+  },
+  FEATURE_FLAG_MANAGEMENT: {
+    key: 'feature_flag_management',
+    default: true,
+    description: 'Feature flag management interface',
+    category: 'platform',
+    stage: 'ga',
+  },
+  PLATFORM_SETTINGS: {
+    key: 'platform_settings',
+    default: true,
+    description: 'Platform settings management',
+    category: 'platform',
+    stage: 'ga',
+  },
+  PRODUCT_MANAGEMENT: {
+    key: 'product_management',
+    default: true,
+    description: 'Platform-wide product management',
+    category: 'platform',
+    stage: 'ga',
+  },
+  AGENT_MONITORING: {
+    key: 'agent_monitoring',
+    default: true,
+    description: 'Platform-wide sync agent monitoring',
+    category: 'platform',
+    stage: 'ga',
+  },
 }
 
 // ── Runtime State ──

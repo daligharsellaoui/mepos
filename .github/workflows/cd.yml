@@ -34,14 +34,14 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - name: Backend tests
-        working-directory: ./backend
+        working-directory: ./apps/mepos-stock/backend
         run: |
           npm ci
           npx tsc --noEmit
           npm test
 
       - name: Frontend build
-        working-directory: ./frontend
+        working-directory: ./apps/mepos-stock/frontend
         run: |
           npm ci
           npx tsc --noEmit
@@ -76,7 +76,8 @@ jobs:
       - name: Build and push backend
         uses: docker/build-push-action@v6
         with:
-          context: ./backend
+          context: .
+          dockerfile: apps/mepos-stock/backend/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -112,7 +113,8 @@ jobs:
       - name: Build and push frontend
         uses: docker/build-push-action@v6
         with:
-          context: ./frontend
+          context: .
+          dockerfile: apps/mepos-stock/frontend/Dockerfile
           build-args: |
             VITE_API_URL=/api/v1
           push: true

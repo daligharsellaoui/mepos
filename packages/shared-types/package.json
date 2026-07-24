@@ -4,7 +4,7 @@
   "private": true,
   "description": "mePOS Platform — Shared TypeScript interfaces and DTOs",
   "type": "module",
-  "main": "src/index.js",
+  "main": "src/index.d.ts",
   "types": "src/index.d.ts",
   "scripts": {
     "test": "echo 'No tests yet'"

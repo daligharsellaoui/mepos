@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import MepsIcon from './Icon.vue'
 
 const props = defineProps({
   actions: { type: Array, required: true },
@@ -93,10 +94,9 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
           :aria-label="action.label"
           @click.stop="handleAction(action)"
         >
-          <span
-            class="action-icon"
-            v-html="action.icon"
-          />
+          <span class="action-icon">
+            <MepsIcon :name="action.icon" :size="14" />
+          </span>
           <span class="action-text">{{ action.label }}</span>
           <span
             v-if="action.disabled && action.disabledReason"

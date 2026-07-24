@@ -2,7 +2,7 @@
 // mePOS Platform — Permission & RBAC System
 // ============================================================
 
-import { USER_ROLES, ROLE_HIERARCHY, hasMinRole, getRolesAtOrAbove } from '@mepos/constants'
+import { USER_ROLES, ROLE_HIERARCHY, hasMinRole, getRolesAtOrAbove, PLATFORM_ROLES, PLATFORM_ROLE_HIERARCHY, hasMinPlatformRole, getPlatformRolesAtOrAbove } from '@mepos/constants'
 
 // ── Permission Definitions ──
 
@@ -104,6 +104,125 @@ export const PERMISSIONS = {
     view: { minRole: USER_ROLES.ADMIN },
     edit: { minRole: USER_ROLES.ADMIN },
   },
+}
+
+// ── Platform Permission Definitions (Backoffice) ──
+export const PLATFORM_PERMISSIONS = {
+  tenants: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    create: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+    edit: { minRole: PLATFORM_ROLES.SUPPORT },
+    suspend: { minRole: PLATFORM_ROLES.SUPPORT },
+    reactivate: { minRole: PLATFORM_ROLES.SUPPORT },
+    delete: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+    impersonate: { minRole: PLATFORM_ROLES.SUPPORT },
+    manage_features: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  subscriptions: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    create: { minRole: PLATFORM_ROLES.SALES },
+    edit: { minRole: PLATFORM_ROLES.SALES },
+    extend: { minRole: PLATFORM_ROLES.SALES },
+    cancel: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+    view_invoices: { minRole: PLATFORM_ROLES.FINANCE },
+  },
+  plans: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    create: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+    edit: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+    delete: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  platform_users: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    create: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+    edit: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+    delete: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+    invite: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  platform_roles: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    manage: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  agents: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    manage: { minRole: PLATFORM_ROLES.SUPPORT },
+  },
+  products: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    manage: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  platform_analytics: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    export: { minRole: PLATFORM_ROLES.SALES },
+  },
+  system_health: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    manage: { minRole: PLATFORM_ROLES.DEVELOPER },
+  },
+  audit_logs: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    export: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  feature_flags: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    manage: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  ai_usage: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    export: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  support_center: {
+    view: { minRole: PLATFORM_ROLES.SUPPORT },
+    impersonate: { minRole: PLATFORM_ROLES.SUPPORT },
+    view_sessions: { minRole: PLATFORM_ROLES.SUPPORT },
+    view_logs: { minRole: PLATFORM_ROLES.SUPPORT },
+  },
+  notifications_center: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    create: { minRole: PLATFORM_ROLES.SUPPORT },
+    manage: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+  platform_settings: {
+    view: { minRole: PLATFORM_ROLES.READ_ONLY },
+    edit: { minRole: PLATFORM_ROLES.SUPER_ADMIN },
+  },
+}
+
+// ── Platform Permission Check Functions ──
+
+export function canPlatform(user, domain, action) {
+  if (!user) return false
+  const domainPerms = PLATFORM_PERMISSIONS[domain]
+  if (!domainPerms) return false
+  const actionPerm = domainPerms[action]
+  if (!actionPerm) return false
+  return hasMinPlatformRole(user.role, actionPerm.minRole)
+}
+
+export function getPermissionsForPlatformRole(role) {
+  const result = []
+  for (const [domain, actions] of Object.entries(PLATFORM_PERMISSIONS)) {
+    for (const [action, permission] of Object.entries(actions)) {
+      if (hasMinPlatformRole(role, permission.minRole)) {
+        result.push(`${domain}.${action}`)
+      }
+    }
+  }
+  return result
+}
+
+export function getPlatformUserPermissions(user) {
+  if (!user) return []
+  return getPermissionsForPlatformRole(user.role)
+}
+
+export function canAccessPlatformRoute(user, routeMeta) {
+  if (!user && routeMeta?.requiresAuth) return false
+  if (!user) return true
+  if (routeMeta?.requiresPlatformAdmin && !hasMinPlatformRole(user.role, PLATFORM_ROLES.READ_ONLY)) return false
+  if (routeMeta?.requiresSuperAdmin && user.role !== PLATFORM_ROLES.SUPER_ADMIN) return false
+  if (routeMeta?.requiresSupport && !hasMinPlatformRole(user.role, PLATFORM_ROLES.SUPPORT)) return false
+  return true
 }
 
 // ── Permission Check Functions ──

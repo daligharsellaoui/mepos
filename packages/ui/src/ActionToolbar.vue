@@ -1,4 +1,7 @@
 <script setup>
+import MepsInput from './Input.vue'
+import MepsSelect from './Select.vue'
+
 defineProps({
   searchable: { type: Boolean, default: false },
   searchPlaceholder: { type: String, default: 'Rechercher...' },
@@ -17,35 +20,22 @@ const emit = defineEmits(['update:searchValue', 'update:filterValue'])
       v-if="searchable"
       style="flex: 1; min-width: 200px;"
     >
-      <input
-        :value="searchValue"
-        class="form-input"
+      <MepsInput
+        :model-value="searchValue"
         :placeholder="searchPlaceholder"
-        style="width: 100%;"
-        @input="emit('update:searchValue', $event.target.value)"
-      >
+        @update:model-value="emit('update:searchValue', $event)"
+      />
     </div>
     <div
       v-if="filterOptions.length > 0"
-      style="width: auto;"
+      style="width: auto; min-width: 140px;"
     >
-      <select
-        :value="filterValue"
-        class="form-select"
-        style="width: auto; min-width: 140px;"
-        @change="emit('update:filterValue', $event.target.value)"
-      >
-        <option value="">
-          {{ filterLabel }}
-        </option>
-        <option
-          v-for="opt in filterOptions"
-          :key="opt.value"
-          :value="opt.value"
-        >
-          {{ opt.label }}
-        </option>
-      </select>
+      <MepsSelect
+        :model-value="filterValue"
+        :options="filterOptions"
+        :placeholder="filterLabel"
+        @update:model-value="emit('update:filterValue', $event)"
+      />
     </div>
     <div style="display: flex; gap: 0.5rem; flex-shrink: 0;">
       <slot name="actions" />

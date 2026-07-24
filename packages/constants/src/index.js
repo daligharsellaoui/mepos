@@ -31,6 +31,39 @@ export function getRolesAtOrAbove(minRole) {
     .map(([role]) => role)
 }
 
+// ── Platform Roles (for Backoffice) ──
+export const PLATFORM_ROLES = {
+  SUPER_ADMIN: 'super_admin',
+  SUPPORT: 'support',
+  SALES: 'sales',
+  FINANCE: 'finance',
+  DEVELOPER: 'developer',
+  READ_ONLY: 'read_only',
+}
+
+export const VALID_PLATFORM_ROLES = Object.values(PLATFORM_ROLES)
+
+export const PLATFORM_ROLE_HIERARCHY = {
+  [PLATFORM_ROLES.SUPER_ADMIN]: 5,
+  [PLATFORM_ROLES.SUPPORT]: 4,
+  [PLATFORM_ROLES.SALES]: 3,
+  [PLATFORM_ROLES.FINANCE]: 3,
+  [PLATFORM_ROLES.DEVELOPER]: 3,
+  [PLATFORM_ROLES.READ_ONLY]: 1,
+}
+
+export function hasMinPlatformRole(userRole, minRole) {
+  return (PLATFORM_ROLE_HIERARCHY[userRole] || 0) >= (PLATFORM_ROLE_HIERARCHY[minRole] || 0)
+}
+
+export function getPlatformRolesAtOrAbove(minRole) {
+  const min = PLATFORM_ROLE_HIERARCHY[minRole]
+  if (min === undefined) return []
+  return Object.entries(PLATFORM_ROLE_HIERARCHY)
+    .filter(([, level]) => level >= min)
+    .map(([role]) => role)
+}
+
 // ── Department Stock Types ──
 export const STOCK_TYPES = {
   ISOLATED: 'isolated',
@@ -229,6 +262,28 @@ export const SUBSCRIPTION_PLANS = {
   ENTERPRISE: 'enterprise',
 }
 
+// ── Platform Plan Tiers ──
+export const PLAN_TIERS = {
+  STARTER: 'starter',
+  PROFESSIONAL: 'professional',
+  ENTERPRISE: 'enterprise',
+  CUSTOM: 'custom',
+}
+
+export const VALID_PLAN_TIERS = Object.values(PLAN_TIERS)
+
+// ── Subscription Status ──
+export const SUBSCRIPTION_STATUS = {
+  TRIAL: 'trial',
+  ACTIVE: 'active',
+  SUSPENDED: 'suspended',
+  EXPIRED: 'expired',
+  CANCELLED: 'cancelled',
+  PAYMENT_PENDING: 'payment_pending',
+}
+
+export const VALID_SUBSCRIPTION_STATUS = Object.values(SUBSCRIPTION_STATUS)
+
 // ── Notification Categories ──
 export const NOTIFICATION_CATEGORIES = [
   'inventory',
@@ -423,6 +478,31 @@ export const EVENTS = {
   DATA_RECIPE_UPDATED: 'data:recipe_updated',
   DATA_DEPARTMENT_UPDATED: 'data:department_updated',
   DATA_FORECAST_UPDATED: 'data:forecast_updated',
+
+  // ── Platform Events (Backoffice) ──
+  PLATFORM_TENANT_CREATED: 'platform.tenant.created',
+  PLATFORM_TENANT_SUSPENDED: 'platform.tenant.suspended',
+  PLATFORM_TENANT_REACTIVATED: 'platform.tenant.reactivated',
+  PLATFORM_TENANT_DELETED: 'platform.tenant.deleted',
+  PLATFORM_TENANT_PLAN_CHANGED: 'platform.tenant.plan_changed',
+  PLATFORM_TENANT_TRIAL_RESET: 'platform.tenant.trial_reset',
+  PLATFORM_TENANT_PASSWORD_RESET: 'platform.tenant.password_reset',
+  PLATFORM_TENANT_IMPERSONATED: 'platform.tenant.impersonated',
+  PLATFORM_TENANT_FEATURE_ENABLED: 'platform.tenant.feature_enabled',
+  PLATFORM_TENANT_FEATURE_DISABLED: 'platform.tenant.feature_disabled',
+  PLATFORM_SUBSCRIPTION_CREATED: 'platform.subscription.created',
+  PLATFORM_SUBSCRIPTION_RENEWED: 'platform.subscription.renewed',
+  PLATFORM_SUBSCRIPTION_EXTENDED: 'platform.subscription.extended',
+  PLATFORM_SUBSCRIPTION_CANCELLED: 'platform.subscription.cancelled',
+  PLATFORM_PLAN_CREATED: 'platform.plan.created',
+  PLATFORM_PLAN_UPDATED: 'platform.plan.updated',
+  PLATFORM_PLAN_DELETED: 'platform.plan.deleted',
+  PLATFORM_USER_INVITED: 'platform.user.invited',
+  PLATFORM_USER_ROLE_CHANGED: 'platform.user.role_changed',
+  PLATFORM_USER_DISABLED: 'platform.user.disabled',
+  PLATFORM_FEATURE_FLAG_TOGGLED: 'platform.feature_flag.toggled',
+  PLATFORM_SUPPORT_IMPERSONATION: 'platform.support.impersonation',
+  PLATFORM_SETTINGS_UPDATED: 'platform.settings.updated',
 }
 
 // ── API Response Status ──

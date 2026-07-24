@@ -1,0 +1,16 @@
+node_modules
+dist
+.git
+*.md
+.eslint*
+.gitignore
+.prettier*
+.DS_Store
+*.log
+docker-compose*.yml
+.agents
+agent
+tasks
+walkthrough*
+INSTRUCTIONS.md
+.gitkeep
