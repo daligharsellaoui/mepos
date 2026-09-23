@@ -3,15 +3,20 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useAppStore } from '../stores/app'
+import { usePlatformSettingsStore } from '../stores/platformSettings'
 import { api } from '../api'
 import { Chart, registerables } from 'chart.js'
-import { MepsPageContainer as PageContainer, MepsEmptyState as EmptyState, MepsTable, MepsFormGroup as FormGroup, MepsInput as Input, MepsCheckbox as Checkbox } from '@mepos/ui'
+import { MepsButton, MepsChip, MepsPageContainer as PageContainer, MepsEmptyState as EmptyState, MepsTable, MepsFormGroup as FormGroup, MepsInput as Input, MepsCheckbox as Checkbox, AppDateRangePicker as DateRangePicker, AppTimePicker as TimePicker } from '@mepos/ui'
+import { renderIcon } from '@mepos/icons'
 
 Chart.register(...registerables)
 
 const router = useRouter()
 const auth = useAuthStore()
 const app = useAppStore()
+const platformSettings = usePlatformSettingsStore()
+
+const currency = computed(() => platformSettings.currency)
 
 const isAdmin = computed(() => auth.isAdmin)
 const isManager = computed(() => auth.isManager)
@@ -42,9 +47,62 @@ const weekAgoStr = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString().spl
 const period = ref('today')
 const startDate = ref(todayStr)
 const endDate = ref(todayStr)
+
+function toYmd(date) {
+  if (!date) return ''
+  const d = new Date(date)
+  if (isNaN(d.getTime())) return ''
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function parseYmd(str) {
+  if (!str) return null
+  const parts = String(str).split('-').map(Number)
+  if (parts.length !== 3 || parts.some(isNaN)) return null
+  return new Date(parts[0], parts[1] - 1, parts[2])
+}
+
+const dateRange = computed({
+  get: () => ({ start: parseYmd(startDate.value), end: parseYmd(endDate.value) }),
+  set: (val) => {
+    startDate.value = toYmd(val?.start)
+    endDate.value = toYmd(val?.end)
+  },
+})
+
 const filterHours = ref(false)
 const startHour = ref('00:00')
 const endHour = ref('23:59')
+
+function toHm(date) {
+  if (!date) return ''
+  const d = new Date(date)
+  if (isNaN(d.getTime())) return ''
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+function parseHm(str) {
+  if (!str) return null
+  const parts = String(str).split(':').map(Number)
+  if (parts.length !== 2 || parts.some(isNaN)) return null
+  const d = new Date()
+  d.setHours(parts[0], parts[1], 0, 0)
+  return d
+}
+
+const startHourTime = computed({
+  get: () => parseHm(startHour.value),
+  set: (val) => { startHour.value = toHm(val) },
+})
+
+const endHourTime = computed({
+  get: () => parseHm(endHour.value),
+  set: (val) => { endHour.value = toHm(val) },
+})
+
 const showAdvancedFilters = ref(false)
 
 // Cook search
@@ -160,9 +218,10 @@ function handlePeriodChange(newPeriod) {
   fetchSalesStats()
 }
 
-const totalPurchaseValue = computed(() =>
-  app.stocks.reduce((acc, s) => acc + (parseFloat(s.quantity) * parseFloat(s.purchase_price_per_unit)), 0)
+const totalStockValue = computed(() =>
+  app.stocks.reduce((acc, s) => acc + (parseFloat(s.quantity || 0) * parseFloat(s.purchase_price_per_unit || 0)), 0)
 )
+
 const totalLossCost = computed(() =>
   app.losses.reduce((acc, l) => acc + parseFloat(l.cost_loss), 0)
 )
@@ -255,7 +314,7 @@ function renderCharts() {
         type: 'bar',
         data: {
           labels: sorted.map(s => s.name),
-          datasets: [{ label: 'Coût Perdu (TND)', data: sorted.map(s => s.cost), backgroundColor: 'rgba(239,68,68,0.7)', borderColor: '#ef4444', borderWidth: 1.5, borderRadius: 4 }]
+          datasets: [{ label: `Coût Perdu (${currency.value})`, data: sorted.map(s => s.cost), backgroundColor: 'rgba(239,68,68,0.7)', borderColor: '#ef4444', borderWidth: 1.5, borderRadius: 4 }]
         },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#94a3b8' } }, x: { grid: { display: false }, ticks: { color: '#94a3b8' } } } }
       })
@@ -289,6 +348,7 @@ function renderCharts() {
 let statsInterval = null
 
 onMounted(() => {
+  platformSettings.load()
   if (!isCook.value) {
     fetchSalesStats()
     statsInterval = setInterval(fetchSalesStats, 7000)
@@ -326,22 +386,16 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           class="badge badge-danger"
           style="padding: 0.4rem 0.9rem; font-size: 0.85rem; display: flex; align-items: center; gap: 0.4rem;"
         >
-          🚨 {{ criticalCookStocks.length }} stock(s) critique(s)
+          <span v-html="renderIcon('alertTriangle', 14)" /> {{ criticalCookStocks.length }} stock(s) critique(s)
         </span>
         <span
           v-if="todayLosses.length > 0"
           class="badge"
           style="padding: 0.4rem 0.9rem; font-size: 0.85rem; background: rgba(251,191,36,0.12); color: var(--amber); border: 1px solid rgba(251,191,36,0.25);"
         >
-          ⚠️ {{ todayLosses.length }} perte(s) aujourd'hui
+          <span v-html="renderIcon('alertTriangle', 14)" style="margin-right: 4px;" /> {{ todayLosses.length }} perte(s) aujourd'hui
         </span>
-        <button
-          class="touch-btn touch-btn-secondary"
-          style="padding: 0.4rem 1rem; min-height: 36px; font-size: 0.85rem;"
-          @click="router.push('/app/losses')"
-        >
-          + Déclarer perte
-        </button>
+        <MepsButton variant="secondary" style="padding: 0.4rem 1rem; min-height: 36px; font-size: 0.85rem;" @click="router.push('/app/losses')">+ Déclarer perte</MepsButton>
       </template>
     </PageContainer>
 
@@ -349,8 +403,8 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
       v-if="criticalCookStocks.length > 0"
       style="padding: 1rem 1.25rem; background: rgba(239,68,68,0.06); border: 1px solid rgba(239,68,68,0.2); border-radius: 12px; display: flex; flex-direction: column; gap: 0.5rem;"
     >
-      <div style="font-weight: 700; color: #ef4444; font-size: 0.9rem; margin-bottom: 0.25rem;">
-        🚨 APPROVISIONNEMENT URGENT REQUIS
+      <div style="font-weight: 700; color: #ef4444; font-size: 0.9rem; margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.4rem;">
+        <span v-html="renderIcon('alertTriangle', 16)" /> APPROVISIONNEMENT URGENT REQUIS
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
         <span
@@ -390,7 +444,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           >
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
               <span :style="{ fontWeight: '600', fontSize: '0.95rem', color: parseFloat(s.quantity) <= parseFloat(s.alert_threshold) ? '#fca5a5' : 'var(--text-primary)' }">
-                {{ parseFloat(s.quantity) <= parseFloat(s.alert_threshold) ? '🔴 ' : '' }}{{ s.ingredient_name }}
+                <span v-if="parseFloat(s.quantity) <= parseFloat(s.alert_threshold)" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; margin-right: 0.35rem; vertical-align: middle;" />{{ s.ingredient_name }}
               </span>
               <span style="font-size: 0.82rem; color: var(--text-secondary);">
                 <strong :style="{ color: parseFloat(s.quantity) <= parseFloat(s.alert_threshold) ? '#ef4444' : 'var(--text-primary)' }">{{ parseFloat(s.quantity).toFixed(2) }}</strong> / {{ parseFloat(s.alert_threshold).toFixed(2) }} {{ s.unit }}
@@ -478,7 +532,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           class="empty-state"
           style="padding: 2rem; text-align: center;"
         >
-          <p style="color: var(--emerald); font-weight: 600; font-size: 1rem;">✅ Aucune perte déclarée aujourd'hui</p>
+          <p style="color: var(--emerald); font-weight: 600; font-size: 1rem;"><span v-html="renderIcon('checkCircle', 16)" style="margin-right: 4px;" /> Aucune perte déclarée aujourd'hui</p>
           <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.5rem;">Les pertes détectées apparaîtront ici automatiquement.</p>
         </div>
         <div
@@ -510,24 +564,12 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
     style="display: flex; flex-direction: column; gap: 1.5rem;"
   >
     <PageContainer
-      title="🖥️ Tableau de bord"
-      :subtitle="`Bienvenue, ${auth.user?.first_name} ${auth.user?.last_name} (${auth.user?.role === 'admin' ? 'Administrateur' : 'Gérant'})`"
+      title="Tableau de bord"
+      :subtitle="`Bienvenue, ${auth.user?.first_name}!`"
     >
       <template #actions>
-        <button
-          class="touch-btn touch-btn-secondary"
-          style="padding: 0.4rem 1rem; min-height: 36px; font-size: 0.85rem;"
-          @click="router.push('/app/losses')"
-        >
-          + Déclarer perte
-        </button>
-        <button
-          class="touch-btn touch-btn-secondary"
-          style="padding: 0.4rem 1rem; min-height: 36px; font-size: 0.85rem;"
-          @click="router.push('/app/transfers')"
-        >
-          Transfert
-        </button>
+        <MepsButton variant="secondary" style="padding: 0.4rem 1rem; min-height: 36px; font-size: 0.85rem;" @click="router.push('/app/transfers')">+ Transfert</MepsButton>
+        <MepsButton style="padding: 0.4rem 1rem; min-height: 36px; font-size: 0.85rem;" @click="router.push('/app/losses')">+ Déclarer perte</MepsButton>
       </template>
     </PageContainer>
 
@@ -542,7 +584,8 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           <span v-if="app.stocks.length === 0 && !app.isOffline">
             <span class="skeleton" style="width: 60px; height: 2rem; border-radius: 4px; display: inline-block;" />
           </span>
-          <span v-else>
+          <span v-else style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <span v-html="renderIcon('inventory', 20)" style="display: inline-flex; color: currentColor;" />
             {{ app.lowStockAlerts.length }} <span class="metric-unit">ingrédient(s)</span>
           </span>
         </span>
@@ -554,7 +597,8 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           <span v-if="app.recipes.length === 0 && !app.isOffline">
             <span class="skeleton" style="width: 60px; height: 2rem; border-radius: 4px; display: inline-block;" />
           </span>
-          <span v-else>
+          <span v-else style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <span v-html="renderIcon('recipes', 20)" style="display: inline-flex; color: currentColor;" />
             {{ app.recipes.length }} <span class="metric-unit">recettes</span>
           </span>
         </span>
@@ -566,10 +610,14 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           <span v-if="app.stocks.length === 0 && !app.isOffline">
             <span class="skeleton" style="width: 80px; height: 2rem; border-radius: 4px; display: inline-block;" />
           </span>
-          <span v-else-if="canViewFinance">
-            {{ totalPurchaseValue.toLocaleString('fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) }} <span class="metric-unit"> TND</span>
+          <span v-else-if="canViewFinance" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <span v-html="renderIcon('database', 20)" style="display: inline-flex; color: currentColor;" />
+            {{ totalStockValue.toLocaleString('fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) }} <span class="metric-unit"> {{ currency }}</span>
           </span>
-          <span v-else>{{ app.stocks.length }} <span class="metric-unit">références</span></span>
+          <span v-else style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <span v-html="renderIcon('inventory', 20)" style="display: inline-flex; color: currentColor;" />
+            {{ app.stocks.length }} <span class="metric-unit">références</span>
+          </span>
         </span>
         <span class="metric-desc">{{ canViewFinance ? "Coût d'achat total des matières premières" : "Total d'ingrédients suivis en cuisine" }}</span>
       </div>
@@ -582,16 +630,20 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           <span v-if="app.losses.length === 0 && !app.isOffline">
             <span class="skeleton" style="width: 80px; height: 2rem; border-radius: 4px; display: inline-block;" />
           </span>
-          <span v-else-if="canViewFinance">
-            {{ totalLossCost.toFixed(3) }} <span class="metric-unit"> TND</span>
+          <span v-else-if="canViewFinance" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <span v-html="renderIcon('losses', 20)" style="display: inline-flex; color: currentColor;" />
+            {{ totalLossCost.toFixed(3) }} <span class="metric-unit"> {{ currency }}</span>
           </span>
-          <span v-else>{{ app.losses.length }} <span class="metric-unit">incidents</span></span>
+          <span v-else style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <span v-html="renderIcon('losses', 20)" style="display: inline-flex; color: currentColor;" />
+            {{ app.losses.length }} <span class="metric-unit">incidents</span>
+          </span>
         </span>
         <span
           v-if="canViewFinance"
           class="metric-desc"
           style="color: #fca5a5;"
-        >Opportunités perdues : <strong>{{ totalOpportunityLoss.toFixed(3) }} TND</strong></span>
+        >Opportunités perdues : <strong>{{ totalOpportunityLoss.toFixed(3) }} {{ currency }}</strong></span>
         <span
           v-else
           class="metric-desc"
@@ -602,11 +654,11 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
     <!-- Charts (Admin only) -->
     <div
       v-if="isAdmin"
-      style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;"
+      style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; margin-bottom: 2rem;"
     >
       <div
         class="glass-panel"
-        style="padding: 1.5rem; height: 340px; display: flex; flex-direction: column;"
+        style="padding: 1.75rem; height: 360px; display: flex; flex-direction: column;"
       >
         <h3 style="font-size: 1.05rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; font-weight: 700;">
           Évolution du CA (7 derniers jours)
@@ -614,7 +666,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
         <div
           v-if="salesHistory.length === 0 && !app.isOffline"
           class="empty-state"
-          style="height: 230px; display: flex; align-items: center; justify-content: center;"
+          style="height: 240px; display: flex; align-items: center; justify-content: center; padding: 1rem;"
         >
           <p style="color: var(--text-secondary); text-align: center; font-size: 0.85rem;">
             Aucune donnée de vente disponible pour la période.
@@ -622,14 +674,14 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
         </div>
         <div
           v-else
-          style="height: 230px; position: relative; width: 100%; min-height: 0;"
+          style="height: 240px; position: relative; width: 100%; min-height: 0; padding: 0.5rem 0.25rem 0.25rem; box-sizing: border-box;"
         >
           <canvas ref="salesHistoryChartRef" />
         </div>
       </div>
       <div
         class="glass-panel"
-        style="padding: 1.5rem; height: 340px; display: flex; flex-direction: column;"
+        style="padding: 1.75rem; height: 360px; display: flex; flex-direction: column;"
       >
         <h3 style="font-size: 1.05rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; font-weight: 700;">
           Répartition des Ventes
@@ -637,7 +689,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
         <div
           v-if="salesStats.items?.length === 0 && !isLoadingStats"
           class="empty-state"
-          style="height: 230px; display: flex; align-items: center; justify-content: center;"
+          style="height: 240px; display: flex; align-items: center; justify-content: center; padding: 1rem;"
         >
           <p style="color: var(--text-secondary); text-align: center; font-size: 0.85rem;">
             Aucune vente enregistrée pour cette période.
@@ -645,14 +697,14 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
         </div>
         <div
           v-else
-          style="height: 230px; position: relative; width: 100%; min-height: 0;"
+          style="height: 240px; position: relative; width: 100%; min-height: 0; padding: 0.5rem 0.25rem 0.25rem; box-sizing: border-box;"
         >
           <canvas ref="salesDistributionChartRef" />
         </div>
       </div>
       <div
         class="glass-panel"
-        style="padding: 1.5rem; height: 340px; display: flex; flex-direction: column;"
+        style="padding: 1.75rem; height: 360px; display: flex; flex-direction: column;"
       >
         <h3 style="font-size: 1.05rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; font-weight: 700;">
           Coût Perdu par Ingrédient
@@ -660,7 +712,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
         <div
           v-if="app.losses.length === 0"
           class="empty-state"
-          style="height: 230px; display: flex; align-items: center; justify-content: center;"
+          style="height: 240px; display: flex; align-items: center; justify-content: center; padding: 1rem;"
         >
           <p style="color: var(--text-secondary); text-align: center; font-size: 0.85rem;">
             Aucune perte déclarée. Les données apparaîtront ici.
@@ -668,14 +720,14 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
         </div>
         <div
           v-else
-          style="height: 230px; position: relative; width: 100%; min-height: 0;"
+          style="height: 240px; position: relative; width: 100%; min-height: 0; padding: 0.5rem 0.25rem 0.25rem; box-sizing: border-box;"
         >
           <canvas ref="lossIngredientsChartRef" />
         </div>
       </div>
       <div
         class="glass-panel"
-        style="padding: 1.5rem; height: 340px; display: flex; flex-direction: column;"
+        style="padding: 1.75rem; height: 360px; display: flex; flex-direction: column;"
       >
         <h3 style="font-size: 1.05rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; font-weight: 700;">
           Pertes par Motif
@@ -683,7 +735,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
         <div
           v-if="app.losses.length === 0"
           class="empty-state"
-          style="height: 230px; display: flex; align-items: center; justify-content: center;"
+          style="height: 240px; display: flex; align-items: center; justify-content: center; padding: 1rem;"
         >
           <p style="color: var(--text-secondary); text-align: center; font-size: 0.85rem;">
             Aucune perte déclarée. Les données apparaîtront ici.
@@ -691,7 +743,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
         </div>
         <div
           v-else
-          style="height: 230px; position: relative; width: 100%; min-height: 0;"
+          style="height: 240px; position: relative; width: 100%; min-height: 0; padding: 0.5rem 0.25rem 0.25rem; box-sizing: border-box;"
         >
           <canvas ref="lossReasonsChartRef" />
         </div>
@@ -708,13 +760,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           <h2 style="font-size: 1.2rem; margin: 0;">
             Alertes de Stock
           </h2>
-          <button
-            class="touch-btn touch-btn-secondary"
-            style="padding: 0.3rem 0.8rem; min-height: 32px; font-size: 0.78rem;"
-            @click="router.push('/app/inventory')"
-          >
-            Voir l'inventaire
-          </button>
+          <MepsButton variant="secondary" size="sm" @click="router.push('/app/inventory')">Voir l'inventaire</MepsButton>
         </div>
         <div class="panel-content-scroll">
           <div
@@ -755,13 +801,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           <h2 style="font-size: 1.2rem; margin: 0;">
             Pertes Récentes
           </h2>
-          <button
-            class="touch-btn touch-btn-secondary"
-            style="padding: 0.3rem 0.8rem; min-height: 32px; font-size: 0.78rem;"
-            @click="router.push('/app/losses')"
-          >
-            Voir tout
-          </button>
+          <MepsButton variant="secondary" size="sm" @click="router.push('/app/losses')">Voir tout</MepsButton>
         </div>
         <div class="panel-content-scroll">
           <div
@@ -788,7 +828,7 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
                 </div>
               </div>
               <div style="text-align: right; font-size: 0.9rem; color: #ef4444; font-weight: 600;">
-                {{ canViewFinance ? `-${parseFloat(loss.cost_loss).toFixed(3)} TND` : '*** TND' }}
+                {{ canViewFinance ? `-${parseFloat(loss.cost_loss).toFixed(3)} ${currency}` : `*** ${currency}` }}
               </div>
             </div>
           </div>
@@ -815,14 +855,14 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           class="dept-filter-section"
           style="margin: 0;"
         >
-          <div
+          <MepsChip
             v-for="p in ['today', 'yesterday', 'week', 'custom']"
             :key="p"
-            :class="['dept-pill', { active: period === p }]"
+            :active="period === p"
             @click="handlePeriodChange(p)"
           >
-            {{ p === 'today' ? 'Aujourd\'hui' : p === 'yesterday' ? 'Hier' : p === 'week' ? '7 jours' : 'Personnalisé' }}
-          </div>
+            {{ p === 'today' ? "Aujourd'hui" : p === 'yesterday' ? 'Hier' : p === 'week' ? '7 jours' : 'Personnalisé' }}
+          </MepsChip>
         </div>
       </div>
 
@@ -835,19 +875,10 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
           v-if="period === 'custom'"
           style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;"
         >
-          <FormGroup label="Du :" style="margin: 0; display: flex; flex-direction: row; align-items: center; gap: 0.5rem;">
-            <Input v-model="startDate" type="date" size="sm" />
+          <FormGroup label="Période :" style="margin: 0; display: flex; flex-direction: row; align-items: center; gap: 0.5rem;">
+            <DateRangePicker v-model="dateRange" size="sm" />
           </FormGroup>
-          <FormGroup label="Au :" style="margin: 0; display: flex; flex-direction: row; align-items: center; gap: 0.5rem;">
-            <Input v-model="endDate" type="date" size="sm" />
-          </FormGroup>
-          <button
-            class="touch-btn"
-            style="min-height: 38px; padding: 0.4rem 1.2rem;"
-            @click="fetchSalesStats"
-          >
-            Appliquer
-          </button>
+          <MepsButton style="min-height: 38px; padding: 0.4rem 1.2rem;" @click="fetchSalesStats">Appliquer</MepsButton>
         </div>
         <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 1.5rem;">
           <Checkbox v-model="filterHours" label="Filtrer par heures" />
@@ -856,10 +887,10 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
             style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;"
           >
             <FormGroup label="Début :" style="margin: 0; display: flex; flex-direction: row; align-items: center; gap: 0.5rem;">
-              <Input v-model="startHour" type="time" size="sm" />
+              <TimePicker v-model="startHourTime" size="sm" />
             </FormGroup>
             <FormGroup label="Fin :" style="margin: 0; display: flex; flex-direction: row; align-items: center; gap: 0.5rem;">
-              <Input v-model="endHour" type="time" size="sm" />
+              <TimePicker v-model="endHourTime" size="sm" />
             </FormGroup>
           </div>
         </div>
@@ -874,9 +905,9 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
               <span class="skeleton" style="width: 120px; height: 2rem; border-radius: 4px; display: inline-block;" />
             </span>
             <span v-else-if="canViewFinance">
-              {{ salesStats.total_revenue?.toLocaleString('fr-TN', { minimumFractionDigits: 3 }) }} TND
+              {{ salesStats.total_revenue?.toLocaleString('fr-TN', { minimumFractionDigits: 3 }) }} {{ currency }}
             </span>
-            <span v-else>*** TND</span>
+            <span v-else>*** {{ currency }}</span>
           </span>
         </div>
         <div style="padding: 1.25rem; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 12px;">
@@ -988,11 +1019,11 @@ watch([salesHistory, salesStats, app.losses], () => { nextTick(() => renderChart
               <span style="font-weight: 600;">{{ value }}</span>
             </template>
             <template #cell-unit_price="{ row }">
-              {{ canViewFinance ? `${parseFloat(row.unit_price).toFixed(3)} TND` : '*** TND' }}
+              {{ canViewFinance ? `${parseFloat(row.unit_price).toFixed(3)} ${currency}` : `*** ${currency}` }}
             </template>
             <template #cell-total_revenue="{ row }">
               <span style="color: var(--emerald); font-weight: 600;">
-                {{ canViewFinance ? `${parseFloat(row.total_revenue).toFixed(3)} TND` : '*** TND' }}
+                {{ canViewFinance ? `${parseFloat(row.total_revenue).toFixed(3)} ${currency}` : `*** ${currency}` }}
               </span>
             </template>
           </MepsTable>
