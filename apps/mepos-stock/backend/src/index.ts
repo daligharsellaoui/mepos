@@ -3,6 +3,7 @@ import bodyParser from 'body-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import { createStream } from 'rotating-file-stream';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import fs from 'fs';
@@ -67,7 +68,11 @@ const logDir = path.join(__dirname, '..', 'logs');
 if (!fs.existsSync(logDir)) {
   fs.mkdirSync(logDir, { recursive: true });
 }
-const accessLogStream = fs.createWriteStream(path.join(logDir, 'access.log'), { flags: 'a' });
+const accessLogStream = createStream('access.log', {
+  interval: '1d',
+  size: '10M',
+  path: logDir,
+});
 app.use(morgan('combined', { stream: accessLogStream }));
 app.use(morgan('dev'));
 

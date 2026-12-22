@@ -11,6 +11,13 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@mepos/auth": "*",
+    "@mepos/config": "*",
+    "@mepos/constants": "*",
+    "@mepos/event-contracts": "*",
+    "@mepos/permissions": "*",
+    "@mepos/utils": "*",
+    "@mepos/validation": "*",
     "bcryptjs": "^3.0.3",
     "body-parser": "^1.20.2",
     "cors": "^2.8.5",
@@ -24,15 +31,9 @@
     "multer": "^2.2.0",
     "papaparse": "^5.5.4",
     "pg": "^8.11.3",
+    "rotating-file-stream": "^4.0.0",
     "web-push": "^3.6.7",
-    "xlsx": "^0.18.5",
-    "@mepos/auth": "*",
-    "@mepos/constants": "*",
-    "@mepos/event-contracts": "*",
-    "@mepos/config": "*",
-    "@mepos/utils": "*",
-    "@mepos/validation": "*",
-    "@mepos/permissions": "*"
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -40,11 +41,11 @@
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
+    "@types/multer": "^2.2.0",
     "@types/node": "^20.19.43",
+    "@types/papaparse": "^5.5.2",
     "@types/pg": "^8.10.9",
     "@types/web-push": "^3.6.4",
-    "@types/multer": "^2.2.0",
-    "@types/papaparse": "^5.5.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.3.3",
     "vitest": "^4.1.10"
