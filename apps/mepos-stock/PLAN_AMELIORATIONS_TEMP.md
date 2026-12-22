@@ -50,19 +50,14 @@
 
 *Objectif : identifier immédiatement les surdosages, gaspillages, dérives de marge et fraudes.*
 
-- [ ] **3.1 Rapport d'écart Théorique vs Réel (Variance Report)**
-  - Croiser à chaque clôture d'inventaire (`inventory-count.service.ts`) :
-    - `Conso Réelle = Stock Début + Entrées/Transferts - Stock Fin - Pertes déclarées`
-    - `Conso Théorique = Ventes POS (tickets + pos_orders) × Fiches techniques`
-  - Valoriser l'écart en coût matière (`cost_loss`) et manque à gagner (`opportunity_loss`) via `calculateLossCosts`.
-  - Déclencher des alertes automatiques au-delà d'un seuil d'écart configurable (ex. > 3 % sur alcools, café, viandes, tabac).
+- [x] **3.1 Rapport d'écart Théorique vs Réel (Variance Report)**
+  - [x] Service `analytics.service.ts` (`getVarianceReport`) croisant `sale_deduction`, `loss` et ajustements d'inventaire (`count-*`), avec valorisation double perte (`cost_loss` + `opportunity_loss`) et seuils d'alerte configurables (`GET /api/v1/analytics/variance`).
 
-- [ ] **3.2 Suivi dynamique du Food / Beverage Cost %**
-  - Croiser `ingredient_price_history` avec `recipes.sale_price` pour calculer la marge brute en temps réel par article.
-  - Alerter le gérant dès qu'une hausse prix fournisseur fait passer un produit sous la marge cible.
+- [x] **3.2 Suivi dynamique du Food / Beverage Cost %**
+  - [x] `getRecipeMarginsReport` (`GET /api/v1/analytics/margins`) croisant fiches techniques étendues (sous-recettes + `yield_factor`) et `ingredient_price_history`, avec alerte sous marge cible.
 
-- [ ] **3.3 Surveillance des opérations sensibles en caisse**
-  - Tracer et corréler au stock les annulations *après* envoi en cuisine/bar, les offerts/remises (`complimentary`) et les réouvertures de tickets.
+- [x] **3.3 Surveillance des opérations sensibles en caisse**
+  - [x] `getPosAnomaliesReport` (`GET /api/v1/analytics/pos-anomalies`) traçant les annulations, remboursements et restitutions stock après préparation.
 
 ---
 

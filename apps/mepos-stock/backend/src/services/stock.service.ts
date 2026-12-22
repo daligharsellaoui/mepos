@@ -176,6 +176,7 @@ export async function logMovement(
       quantity: quantity.toNumber(),
       type,
       reference_id: referenceId,
+      tenant_id: tenantId ?? 1,
       created_at: timestamp
     });
     return;

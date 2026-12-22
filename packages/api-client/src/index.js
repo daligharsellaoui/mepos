@@ -159,6 +159,11 @@ export function createTypedApi(client) {
     // ── Forecast ──
     getForecast: () => api.get('/forecast'),
 
+    // ── Analytics & Margins ──
+    getVarianceReport: (params) => api.get('/analytics/variance', { params }),
+    getRecipeMargins: (params) => api.get('/analytics/margins', { params }),
+    getPosAnomalies: () => api.get('/analytics/pos-anomalies'),
+
     // ── Suppliers ──
     getSuppliers: (params) => api.get('/suppliers', { params }),
     getSupplier: (id) => api.get(`/suppliers/${id}`),

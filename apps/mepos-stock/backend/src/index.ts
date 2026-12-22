@@ -39,6 +39,7 @@ import receptionsRouter from './routes/receptions';
 import batchesRouter from './routes/batches';
 import inventoryCountsRouter from './routes/inventory-counts';
 import priceHistoryRouter from './routes/price-history';
+import analyticsRouter from './routes/analytics';
 
 dotenv.config();
 
@@ -143,6 +144,9 @@ app.use('/api/v1/inventory-counts', authMiddleware, tenantContextMiddleware, inv
 
 // Price History routes
 app.use('/api/v1/price-history', authMiddleware, tenantContextMiddleware, priceHistoryRouter);
+
+// Analytics & Variance routes
+app.use('/api/v1/analytics', authMiddleware, tenantContextMiddleware, analyticsRouter);
 
 // ── POS (mePOS Caisse) routes ──
 import posMenuRouter from './routes/pos-menu';

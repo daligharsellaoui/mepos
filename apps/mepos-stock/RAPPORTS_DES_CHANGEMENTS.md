@@ -95,6 +95,17 @@
 
 ---
 
+## 6. Réduction du manque à gagner & Contrôle anti-coulage (Phase 3)
+
+### 6.1 Absence de visibilité sur les écarts Théorique vs Réel, marges et anomalies POS
+- **Problème (X) :** Malgré le suivi des pertes et des inventaires physiques, il n'existait aucun rapport consolidé mesurant les écarts inexpliqués entre ventes POS théoriques et stocks réels, ni de recalcul dynamique du Food/Beverage Cost % après hausse fournisseur, ni d'indicateur sur les annulations/remboursements après envoi en préparation.
+- **Solution (Y) :**
+  - Création de `apps/mepos-stock/backend/src/services/analytics.service.ts` et `routes/analytics.ts` (`/api/v1/analytics/variance`, `/margins`, `/pos-anomalies`), exposés dans `@mepos/api-client`.
+  - Valorisation systématique des écarts d'inventaire en coût d'achat (`cost_loss`) et manque à gagner (`opportunity_loss`), détection des recettes dépassant le ratio cible (par défaut 35 %), et suivi des annulations/remboursements POS.
+  - Ajout de `tenant_id` sur les mouvements Demo Mode dans `logMovement` (`stock.service.ts`) et validation via `analytics.service.test.ts`.
+
+---
+
 ## 5. Documentation & Feuille de route
 - **Problème (X) :** La documentation ne reflétait plus l'état v4.1.0 ni les deux modes d'intégration POS (`mepos-caisse` natif vs caisse tierce fermée).
 - **Solution (Y) :** Mise à jour de `architecture.md` et `FEATURES_v4.md`, création de `apps/mepos-stock/PLAN_AMELIORATIONS_TEMP.md` et de ce rapport `RAPPORTS_DES_CHANGEMENTS.md`.
