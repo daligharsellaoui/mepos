@@ -75,6 +75,12 @@ const routes = [
         meta: { requiresAdmin: true }
       },
       {
+        path: 'analytics',
+        name: 'Analytics',
+        component: () => import('../views/AnalyticsView.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
         path: 'sync',
         name: 'SyncDashboard',
         component: () => import('../views/SyncDashboard.vue'),

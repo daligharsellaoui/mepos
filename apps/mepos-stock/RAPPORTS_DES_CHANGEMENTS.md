@@ -118,6 +118,16 @@
 
 ---
 
+## 8. Interfaces Frontend dédiées (Écarts, Marges, Z-Report, Par Levels & Transit)
+
+### 8.1 Absence d'écrans UI pour exploiter les nouveaux modules analytiques et multi-stocks
+- **Problème (X) :** Les nouvelles APIs d'écarts Théorique/Réel, Food Cost %, anomalies caisse, import CSV/XLSX de rapports Z, Par Levels et réquisitions en 2 étapes n'avaient pas encore d'interface utilisateur dans le frontend Vue.
+- **Solution (Y) :**
+  - Création de `apps/mepos-stock/frontend/src/views/AnalyticsView.vue` (route `/app/analytics` + entrée `Écarts & Marges` dans `Sidebar.vue`) avec 4 onglets : Écarts Théo/Réel, Food Cost % & Marges, Anomalies Caisse et Import Rapport Z (CSV/XLSX/XLS).
+  - Enrichissement de `apps/mepos-stock/frontend/src/views/StockTransferView.vue` avec les boutons `Expédier` / `Confirmer réception` (modale de saisie d'écart en transit) et le panneau `Niveaux Par Level & Réassort 1-Clic`.
+
+---
+
 ## 5. Documentation & Feuille de route
 - **Problème (X) :** La documentation ne reflétait plus l'état v4.1.0 ni les deux modes d'intégration POS (`mepos-caisse` natif vs caisse tierce fermée).
 - **Solution (Y) :** Mise à jour de `architecture.md` et `FEATURES_v4.md`, création de `apps/mepos-stock/PLAN_AMELIORATIONS_TEMP.md` et de ce rapport `RAPPORTS_DES_CHANGEMENTS.md`.

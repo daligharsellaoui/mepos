@@ -48,6 +48,18 @@ const requests = ref([])
 const requestPage = ref(1)
 const requestPerPage = ref(10)
 
+// ── Par Levels & 2-Step Transit State ──
+const parDeptId = ref('')
+const parIngId = ref('')
+const parMinQty = ref('')
+const parTargetQty = ref('')
+const parLevelsList = ref([])
+const replenishmentSuggestions = ref([])
+const isGeneratingReplenishment = ref(false)
+const receiveRequest = ref(null)
+const receivedQtyInput = ref('')
+const receiveNotesInput = ref('')
+
 watch(() => requests.value.length, () => { requestPage.value = 1 })
 
 watch(() => app.departments, (depts) => {
@@ -72,8 +84,102 @@ async function fetchRequests() {
   }
 }
 
+async function fetchParData() {
+  if (!isAdminOrManager.value) return
+  try {
+    const { data: res } = await api.getParLevels(parDeptId.value ? { department_id: parDeptId.value } : undefined)
+    if (res.status === 'success') parLevelsList.value = res.data || []
+
+    if (parDeptId.value) {
+      const { data: sugRes } = await api.getReplenishmentSuggestions({ department_id: parDeptId.value })
+      if (sugRes.status === 'success') replenishmentSuggestions.value = sugRes.data?.suggestions || []
+    }
+  } catch (err) {
+    console.error('Error loading Par Levels:', err)
+  }
+}
+
+async function handleSaveParLevel() {
+  if (!parDeptId.value || !parIngId.value || parMinQty.value === '' || parTargetQty.value === '') {
+    addToast({ type: 'error', title: 'Champs requis', message: 'Renseignez dépôt, ingrédient, min et par.' })
+    return
+  }
+  try {
+    await api.setParLevel({
+      department_id: parseInt(parDeptId.value, 10),
+      ingredient_id: parseInt(parIngId.value, 10),
+      min_quantity: parseFloat(parMinQty.value),
+      par_quantity: parseFloat(parTargetQty.value),
+    })
+    addToast({ type: 'success', title: 'Par Level enregistré', message: 'Seuils mis à jour.' })
+    parMinQty.value = ''
+    parTargetQty.value = ''
+    await fetchParData()
+  } catch (err) {
+    addToast({ type: 'error', title: 'Erreur', message: err?.response?.data?.message || 'Erreur lors de la sauvegarde.' })
+  }
+}
+
+async function handleGenerateReplenishment() {
+  if (!parDeptId.value) return
+  isGeneratingReplenishment.value = true
+  try {
+    const { data: res } = await api.generateReplenishmentRequests({
+      department_id: parseInt(parDeptId.value, 10),
+      source_department_id: centralId.value,
+    })
+    addToast({
+      type: 'success',
+      title: 'Réassort généré',
+      message: `${res.data?.created_count || 0} demande(s) de réapprovisionnement créée(s).`,
+    })
+    await Promise.all([fetchRequests(), fetchParData()])
+  } catch (err) {
+    addToast({ type: 'error', title: 'Erreur', message: err?.response?.data?.message || 'Impossible de générer le réassort.' })
+  } finally {
+    isGeneratingReplenishment.value = false
+  }
+}
+
+async function handleDispatchRequest(id) {
+  try {
+    await api.dispatchTransferRequest(id)
+    addToast({ type: 'success', title: 'Expédié', message: 'Marchandise sortie du dépôt source (en transit).' })
+    await Promise.all([fetchRequests(), app.fetchData(auth.user)])
+  } catch (err) {
+    addToast({ type: 'error', title: 'Erreur', message: err?.response?.data?.message || 'Erreur lors de l\'expédition.' })
+  }
+}
+
+function openReceiveModal(row) {
+  receiveRequest.value = row
+  receivedQtyInput.value = String(row.quantity)
+  receiveNotesInput.value = ''
+}
+
+async function confirmReceive() {
+  if (!receiveRequest.value) return
+  try {
+    const qty = parseFloat(receivedQtyInput.value)
+    await api.receiveTransferRequest(receiveRequest.value.id, {
+      received_quantity: qty,
+      notes: receiveNotesInput.value || undefined,
+    })
+    addToast({ type: 'success', title: 'Réception confirmée', message: 'Stock destination mis à jour.' })
+    receiveRequest.value = null
+    await Promise.all([fetchRequests(), app.fetchData(auth.user), fetchParData()])
+  } catch (err) {
+    addToast({ type: 'error', title: 'Erreur', message: err?.response?.data?.message || 'Erreur lors de la réception.' })
+  }
+}
+
 let interval = null
-onMounted(() => { fetchRequests(); interval = setInterval(fetchRequests, 5000) })
+onMounted(() => {
+  if (!parDeptId.value && kitchenId.value) parDeptId.value = String(kitchenId.value)
+  fetchRequests()
+  fetchParData()
+  interval = setInterval(fetchRequests, 5000)
+})
 onUnmounted(() => { if (interval) clearInterval(interval) })
 
 async function handleSubmit() {
@@ -379,8 +485,8 @@ async function confirmReject() {
           </template>
 
           <template #cell-status="{ row }">
-            <MepsBadge :variant="row.status === 'approved' ? 'success' : row.status === 'rejected' ? 'danger' : 'warn'">
-              {{ row.status === 'approved' ? 'Validé' : row.status === 'rejected' ? 'Refusé' : 'En attente' }}
+            <MepsBadge :variant="row.status === 'approved' || row.status === 'received' ? 'success' : row.status === 'rejected' ? 'danger' : row.status === 'in_transit' ? 'info' : 'warn'">
+              {{ row.status === 'approved' ? 'Validé' : row.status === 'received' ? 'Reçu' : row.status === 'in_transit' ? 'En transit' : row.status === 'rejected' ? 'Refusé' : 'En attente' }}
             </MepsBadge>
           </template>
 
@@ -391,13 +497,104 @@ async function confirmReject() {
           </template>
 
           <template #cell-actions="{ row }">
-            <div v-if="row.status === 'pending'" style="display: flex; gap: 0.5rem;">
-              <button class="touch-btn touch-btn-sm" style="background: var(--emerald); color: white; border: none; padding: 0.3rem 0.6rem; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.78rem;" @click="handleValidateRequest(row.id)">Valider</button>
-              <button class="touch-btn touch-btn-sm" style="background: var(--coral); color: white; border: none; padding: 0.3rem 0.6rem; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.78rem;" @click="handleRejectRequest(row.id)">Refuser</button>
+            <div v-if="row.status === 'pending'" style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+              <button class="touch-btn touch-btn-sm" style="background: var(--emerald); color: white; border: none; padding: 0.3rem 0.55rem; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.75rem;" @click="handleValidateRequest(row.id)">Valider</button>
+              <button class="touch-btn touch-btn-sm" style="background: var(--indigo); color: white; border: none; padding: 0.3rem 0.55rem; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.75rem;" @click="handleDispatchRequest(row.id)">Expédier</button>
+              <button class="touch-btn touch-btn-sm" style="background: var(--coral); color: white; border: none; padding: 0.3rem 0.55rem; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.75rem;" @click="handleRejectRequest(row.id)">Refuser</button>
             </div>
-            <span v-else style="color: var(--text-muted); font-size: 0.85rem;">Traité</span>
+            <div v-else-if="row.status === 'in_transit'" style="display: flex; gap: 0.4rem;">
+              <button class="touch-btn touch-btn-sm" style="background: var(--emerald); color: white; border: none; padding: 0.3rem 0.6rem; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.78rem;" @click="openReceiveModal(row)">Confirmer réception</button>
+            </div>
+            <span v-else style="color: var(--text-muted); font-size: 0.85rem;">
+              {{ row.transit_loss_quantity > 0 ? `Perte transit: ${row.transit_loss_quantity}` : 'Traité' }}
+            </span>
           </template>
         </MepsTable>
+      </div>
+    </div>
+
+    <!-- Par Levels & 1-Click Replenishment (Admin/Manager) -->
+    <div v-if="isAdminOrManager" class="glass-panel" style="padding: 2rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+          <h2 style="font-size: 1.35rem; margin-bottom: 0.25rem;">🎯 Niveaux « Par Level » & Réassort 1-Clic</h2>
+          <p style="color: var(--text-secondary); font-size: 0.88rem;">Définissez le stock minimum et idéal de chaque point de vente (Bar, Cuisine, Lounge).</p>
+        </div>
+        <button
+          v-if="replenishmentSuggestions.length > 0"
+          class="touch-btn touch-btn-primary"
+          :disabled="isGeneratingReplenishment"
+          @click="handleGenerateReplenishment"
+        >
+          {{ isGeneratingReplenishment ? 'Génération...' : `⚡ Générer ${replenishmentSuggestions.length} demande(s)` }}
+        </button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; align-items: end; margin-bottom: 1.25rem;">
+        <FormGroup label="Dépôt cible">
+          <Select
+            v-model="parDeptId"
+            :options="app.departments.filter(d => d.stock_type === 'isolated').map(d => ({ value: String(d.id), label: d.name }))"
+            @update:model-value="fetchParData"
+          />
+        </FormGroup>
+        <FormGroup label="Ingrédient">
+          <Select
+            v-model="parIngId"
+            :options="app.ingredients.map(i => ({ value: String(i.id), label: `${i.name} (${i.unit})` }))"
+            placeholder="-- Choisir --"
+          />
+        </FormGroup>
+        <FormGroup label="Min alerte">
+          <Input v-model="parMinQty" type="number" step="any" placeholder="Ex: 2" />
+        </FormGroup>
+        <FormGroup label="Stock cible (Par)">
+          <Input v-model="parTargetQty" type="number" step="any" placeholder="Ex: 6" />
+        </FormGroup>
+        <button class="touch-btn touch-btn-primary" style="min-height: 40px;" @click="handleSaveParLevel">Enregistrer Par</button>
+      </div>
+
+      <div v-if="replenishmentSuggestions.length > 0" style="padding: 1rem; border-radius: 10px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); margin-bottom: 1rem;">
+        <strong>Sous le seuil min ({{ replenishmentSuggestions.length }}) :</strong>
+        <span v-for="(s, idx) in replenishmentSuggestions" :key="s.ingredient_id" style="margin-left: 0.5rem; font-size: 0.85rem;">
+          {{ s.ingredient_name }} ({{ s.current_quantity }}/{{ s.par_quantity }} {{ s.unit }} → +{{ s.suggested_quantity }}){{ idx < replenishmentSuggestions.length - 1 ? ',' : '' }}
+        </span>
+      </div>
+
+      <MepsTable
+        v-if="parLevelsList.length > 0"
+        :columns="[
+          { key: 'department_name', label: 'Dépôt' },
+          { key: 'ingredient_name', label: 'Ingrédient' },
+          { key: 'min_quantity', label: 'Min', align: 'right' },
+          { key: 'par_quantity', label: 'Par (Cible)', align: 'right' },
+        ]"
+        :rows="parLevelsList"
+        hoverable
+        dense
+      >
+        <template #cell-min_quantity="{ row }">{{ row.min_quantity }} {{ row.unit }}</template>
+        <template #cell-par_quantity="{ row }"><strong>{{ row.par_quantity }} {{ row.unit }}</strong></template>
+      </MepsTable>
+    </div>
+
+    <!-- Receive Transit Modal -->
+    <div v-if="receiveRequest" style="position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1rem;">
+      <div class="glass-panel" style="padding: 1.5rem; width: 100%; max-width: 420px;">
+        <h3 style="margin-top: 0;">📥 Confirmer la réception</h3>
+        <p style="font-size: 0.88rem; color: var(--text-secondary);">
+          {{ receiveRequest.ingredient_name }} — Expédié : <strong>{{ receiveRequest.quantity }} {{ receiveRequest.ingredient_unit }}</strong>
+        </p>
+        <FormGroup label="Quantité réellement reçue" required>
+          <Input v-model="receivedQtyInput" type="number" step="any" />
+        </FormGroup>
+        <FormGroup label="Note (si casse / écart en transit)">
+          <Input v-model="receiveNotesInput" placeholder="Ex: 1 bouteille cassée" />
+        </FormGroup>
+        <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 1rem;">
+          <button class="touch-btn touch-btn-secondary" @click="receiveRequest = null">Annuler</button>
+          <button class="touch-btn touch-btn-primary" @click="confirmReceive">Confirmer</button>
+        </div>
       </div>
     </div>
 

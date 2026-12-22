@@ -46,6 +46,7 @@ const navItems = [
   { path: '/app/suppliers', label: 'Fournisseurs', icon: 'suppliers', notForCook: true },
   { path: '/app/recipes', label: 'Recettes', icon: 'recipes', cookOnly: true },
   { path: '/app/losses', label: 'Pertes & Gâche', icon: 'losses' },
+  { path: '/app/analytics', label: 'Écarts & Marges', icon: 'forecast', notForCook: true },
   { path: '/app/forecast', label: 'Prévisions', icon: 'forecast', adminOnly: true },
   { path: '/app/transfers', label: 'Transfert Dépôt', icon: 'transfers' },
   { path: '/app/purchases', label: 'Achats', icon: 'purchases', notForCook: true },
