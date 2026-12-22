@@ -5,7 +5,7 @@
 import { Router, Request, Response } from 'express';
 import { getTenantId } from '../middleware/tenantContext';
 import {
-  getPayments, processPayment, getPayment,
+  getPayments, processPayment, refundPayment, getPayment,
   getPendingOrdersForPayment, getRegisterSummary,
 } from '../services/pos-payment.service';
 
@@ -40,6 +40,17 @@ router.post('/process', async (req: Request, res: Response) => {
     res.json({ status: 'success', data: payment });
   } catch (err: any) {
     res.status(400).json({ status: 'error', message: err.message });
+  }
+});
+
+router.post('/:id/refund', async (req: Request, res: Response) => {
+  try {
+    const tenantId = getTenantId(req);
+    const payment = await refundPayment(tenantId, parseInt(req.params.id, 10));
+    res.json({ status: 'success', data: payment });
+  } catch (err: any) {
+    const statusCode = err.message.includes('non trouvé') ? 404 : 400;
+    res.status(statusCode).json({ status: 'error', message: err.message });
   }
 });
 

@@ -6,6 +6,7 @@
 import { query, isDemoMode, demoDb } from '../database';
 import { eventBus, Events } from './event.service';
 import { getOrder } from './pos-order.service';
+import { deductStockForPosOrder, restoreStockForPosOrder } from './pos-stock.service';
 
 interface PosPayment {
   id: number;
@@ -56,10 +57,11 @@ export async function processPayment(tenantId: number, data: {
     };
     payments.push(payment);
 
-    // Mark order as paid
+    // Mark order as paid & deduct stock if not already deducted
     const order = demoDb.pos_orders?.find((o: any) => o.id === data.order_id && o.tenant_id === tenantId);
     if (order) {
       order.status = 'paid';
+      await deductStockForPosOrder(tenantId, data.order_id);
       eventBus.emit(Events.POS_ORDER_STATUS_CHANGED, { tenantId, order });
     }
 
@@ -77,6 +79,8 @@ export async function processPayment(tenantId: number, data: {
     [data.order_id, tenantId]
   );
 
+  await deductStockForPosOrder(tenantId, data.order_id);
+
   // Emit SSE event: order status changed to paid
   const updatedOrder = await getOrder(tenantId, data.order_id);
   if (updatedOrder) {
@@ -84,6 +88,43 @@ export async function processPayment(tenantId: number, data: {
   }
 
   return result.rows[0];
+}
+
+export async function refundPayment(tenantId: number, paymentId: number): Promise<any> {
+  if (isDemoMode) {
+    const payment = (demoDb.pos_payments || []).find((p: any) => p.id === paymentId && p.tenant_id === tenantId);
+    if (!payment) throw new Error('Paiement non trouvé');
+    if (payment.status === 'refunded') throw new Error('Paiement déjà remboursé');
+
+    payment.status = 'refunded';
+    const order = (demoDb.pos_orders || []).find((o: any) => o.id === payment.order_id && o.tenant_id === tenantId);
+    if (order) {
+      order.status = 'cancelled';
+      await restoreStockForPosOrder(tenantId, order.id, 'refunded');
+      eventBus.emit(Events.POS_ORDER_STATUS_CHANGED, { tenantId, order });
+    }
+    return payment;
+  }
+
+  const existing = await getPayment(tenantId, paymentId);
+  if (!existing) throw new Error('Paiement non trouvé');
+  if (existing.status === 'refunded') throw new Error('Paiement déjà remboursé');
+
+  const res = await query(
+    `UPDATE pos_payments SET status = 'refunded' WHERE id = $1 AND tenant_id = $2 RETURNING *`,
+    [paymentId, tenantId]
+  );
+  await query(
+    `UPDATE pos_orders SET status = 'cancelled', updated_at = NOW() WHERE id = $1 AND tenant_id = $2`,
+    [existing.order_id, tenantId]
+  );
+  await restoreStockForPosOrder(tenantId, existing.order_id, 'refunded');
+
+  const updatedOrder = await getOrder(tenantId, existing.order_id);
+  if (updatedOrder) {
+    eventBus.emit(Events.POS_ORDER_STATUS_CHANGED, { tenantId, order: updatedOrder });
+  }
+  return res.rows[0];
 }
 
 export async function getPayment(tenantId: number, id: number): Promise<any | null> {

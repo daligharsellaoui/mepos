@@ -30,6 +30,13 @@ export const posApi = {
       return handleResponse(res)
     } catch (err) { return handleError(err) }
   },
+  getMenuAvailability: async (departmentId) => {
+    try {
+      const params = departmentId ? { department_id: departmentId } : {}
+      const res = await client.get('/pos/menu/availability', { params })
+      return handleResponse(res)
+    } catch (err) { return handleError(err) }
+  },
   createMenuItem: async (data) => {
     try {
       const res = await client.post('/pos/menu/items', data)
@@ -119,6 +126,12 @@ export const posApi = {
   processPayment: async (data) => {
     try {
       const res = await client.post('/pos/payments/process', data)
+      return handleResponse(res)
+    } catch (err) { return handleError(err) }
+  },
+  refundPayment: async (paymentId) => {
+    try {
+      const res = await client.post(`/pos/payments/${paymentId}/refund`)
       return handleResponse(res)
     } catch (err) { return handleError(err) }
   },

@@ -22,11 +22,11 @@
   - [x] Dans `apps/mepos-stock/backend/src/services/mapping.service.ts` : rejeu automatique des ventes en attente dès qu'un mapping passe à `mapped` ou `ignored`, + endpoints `GET /api/v1/sales/pending-queue` et `POST /api/v1/sales/replay-pending`.
   - [x] Ajouter un indicateur visuel des ventes en attente de mapping dans le frontend (`ProductMappingView.vue` / `@mepos/api-client`).
 
-- [ ] **1.3 Liaison native `mepos-caisse` ↔ `mepos-stock`**
-  - Ajouter `recipe_id` et `department_id` sur `pos_menu_items` (`schema.ts` + migration SQL).
-  - Brancher `processSaleDeduction` (de façon idempotente par `order_id`) dans `pos-order.service.ts` / `pos-payment.service.ts` lors de la validation ou de l'encaissement.
-  - Restituer le stock (mouvement inverse) en cas d'annulation de commande ou de remboursement.
-  - Exposer la disponibilité/rupture des plats/boissons vers `mepos-caisse`.
+- [x] **1.3 Liaison native `mepos-caisse` ↔ `mepos-stock`**
+  - [x] Ajouter `recipe_id` et `department_id` sur `pos_menu_items` (`schema.ts`, migration `011_pos_stock_integration.sql` + rollback) ainsi que `stock_deducted` sur `pos_orders`.
+  - [x] Brancher `deductStockForPosOrder` (`pos-stock.service.ts`) de façon idempotente dans `pos-order.service.ts` et `pos-payment.service.ts` lors de la préparation/encaissement.
+  - [x] Restituer le stock (`restoreStockForPosOrder`) en cas d'annulation de commande ou de remboursement (`POST /api/v1/pos/payments/:id/refund`).
+  - [x] Exposer la disponibilité/rupture temps réel des plats/boissons (`GET /api/v1/pos/menu/availability` + `apps/mepos-caisse/src/services/api.js`).
 
 ---
 

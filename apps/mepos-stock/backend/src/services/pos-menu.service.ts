@@ -27,6 +27,8 @@ interface MenuItem {
   popular: boolean;
   is_active: boolean;
   sort_order: number;
+  recipe_id?: number | null;
+  department_id?: number | null;
   created_at: Date;
 }
 
@@ -123,6 +125,7 @@ export async function getMenuItems(tenantId: number, categoryId?: number): Promi
 export async function createMenuItem(tenantId: number, data: {
   category_id: number; name: string; price: number; description?: string;
   unit?: string; popular?: boolean; sort_order?: number;
+  recipe_id?: number | null; department_id?: number | null;
 }): Promise<MenuItem> {
   if (isDemoMode) {
     const items = demoDb.pos_menu_items || [];
@@ -134,15 +137,21 @@ export async function createMenuItem(tenantId: number, data: {
       popular: data.popular || false,
       is_active: true,
       sort_order: data.sort_order || 0,
+      recipe_id: data.recipe_id ?? null,
+      department_id: data.department_id ?? null,
       created_at: new Date(),
     };
     items.push(item);
     return item;
   }
   const result = await query(
-    `INSERT INTO pos_menu_items (tenant_id, category_id, name, description, price, unit, popular, sort_order)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-    [tenantId, data.category_id, data.name, data.description || null, data.price, data.unit || 'pcs', data.popular || false, data.sort_order || 0]
+    `INSERT INTO pos_menu_items (tenant_id, category_id, name, description, price, unit, popular, sort_order, recipe_id, department_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+    [
+      tenantId, data.category_id, data.name, data.description || null, data.price,
+      data.unit || 'pcs', data.popular || false, data.sort_order || 0,
+      data.recipe_id ?? null, data.department_id ?? null,
+    ]
   );
   return result.rows[0];
 }
@@ -169,7 +178,7 @@ export async function updateMenuItem(tenantId: number, id: number, data: Partial
   const fields: string[] = [];
   const values: any[] = [];
   let idx = 1;
-  const allowed = ['category_id', 'name', 'description', 'price', 'unit', 'popular', 'is_active', 'sort_order'];
+  const allowed = ['category_id', 'name', 'description', 'price', 'unit', 'popular', 'is_active', 'sort_order', 'recipe_id', 'department_id'];
   for (const [key, value] of Object.entries(data)) {
     if (value !== undefined && allowed.includes(key)) {
       fields.push(`${key} = $${idx}`);

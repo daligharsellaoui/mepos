@@ -5,6 +5,7 @@
 
 import { query, isDemoMode, demoDb, getClient } from '../database';
 import { eventBus, Events } from './event.service';
+import { deductStockForPosOrder, restoreStockForPosOrder } from './pos-stock.service';
 
 interface PosOrder {
   id: number;
@@ -104,6 +105,7 @@ export async function createOrder(tenantId: number, data: {
       status: 'open', order_type: orderType, guest_count: guestCount,
       notes: data.notes || null,
       subtotal: 0, tax: 0, service_charge: 0, total: 0,
+      stock_deducted: false, stock_deducted_at: null,
       created_at: new Date(), updated_at: new Date(),
     };
     orders.push(order);
@@ -126,6 +128,11 @@ export async function updateOrderStatus(tenantId: number, id: number, status: st
     const order = demoDb.pos_orders?.find((o: any) => o.id === id && o.tenant_id === tenantId);
     if (!order) throw new Error('Commande non trouvée');
     order.status = status;
+    if (['preparing', 'ready', 'served', 'paid'].includes(status)) {
+      await deductStockForPosOrder(tenantId, id);
+    } else if (status === 'cancelled') {
+      await restoreStockForPosOrder(tenantId, id, 'cancelled');
+    }
     eventBus.emit(Events.POS_ORDER_STATUS_CHANGED, { tenantId, order });
     return order;
   }
@@ -134,7 +141,12 @@ export async function updateOrderStatus(tenantId: number, id: number, status: st
     [status, id, tenantId]
   );
   if (result.rowCount === 0) throw new Error('Commande non trouvée');
-  const updatedOrder = result.rows[0];
+  if (['preparing', 'ready', 'served', 'paid'].includes(status)) {
+    await deductStockForPosOrder(tenantId, id);
+  } else if (status === 'cancelled') {
+    await restoreStockForPosOrder(tenantId, id, 'cancelled');
+  }
+  const updatedOrder = (await getOrder(tenantId, id)) || result.rows[0];
   eventBus.emit(Events.POS_ORDER_STATUS_CHANGED, { tenantId, order: updatedOrder });
   return updatedOrder;
 }

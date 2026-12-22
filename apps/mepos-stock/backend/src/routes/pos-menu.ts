@@ -8,6 +8,7 @@ import {
   getCategories, createCategory, getCategory, updateCategory,
   getMenuItems, createMenuItem, getMenuItem, updateMenuItem, deleteMenuItem,
 } from '../services/pos-menu.service';
+import { getMenuAvailability } from '../services/pos-stock.service';
 
 const router = Router();
 
@@ -56,6 +57,17 @@ router.put('/categories/:id', async (req: Request, res: Response) => {
 });
 
 // ── Menu Items ──
+
+router.get('/availability', async (req: Request, res: Response) => {
+  try {
+    const tenantId = getTenantId(req);
+    const departmentId = req.query.department_id ? parseInt(req.query.department_id as string, 10) : undefined;
+    const availability = await getMenuAvailability(tenantId, departmentId);
+    res.json({ status: 'success', data: availability });
+  } catch (err: any) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
 
 router.get('/items', async (req: Request, res: Response) => {
   try {

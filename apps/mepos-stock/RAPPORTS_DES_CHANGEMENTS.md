@@ -73,6 +73,14 @@
   - Ajout des endpoints `GET /api/v1/sales/pending-queue` et `POST /api/v1/sales/replay-pending` dans `routes/sales.ts`, couverts par 3 tests dans `pending-sales-replay.test.ts` (**9/9 suites, 152/152 tests backend passés**).
   - Ajout de l'indicateur visuel de file de rejeu (compteur, bannière d'alerte, badge par produit et bouton « Rejouer maintenant ») dans `ProductMappingView.vue`, `stores/mappings.js` et `@mepos/api-client`.
 
+### 4.4 Absence de liaison native entre `mepos-caisse` et `mepos-stock` (Phase 1.3)
+- **Problème (X) :** Les articles du menu POS (`pos_menu_items`) n'étaient reliés ni aux fiches techniques (`recipes`) ni aux départements (`departments`), et ni `pos-order.service.ts` ni `pos-payment.service.ts` ne déclenchaient la déduction ou la restitution de stock lors des commandes, annulations ou remboursements. De plus, `mepos-caisse` n'avait aucun endpoint de disponibilité temps réel.
+- **Solution (Y) :**
+  - Ajout de `recipe_id` et `department_id` sur `pos_menu_items` et de `stock_deducted` / `stock_deducted_at` sur `pos_orders` (`schema.ts`, migration `011_pos_stock_integration.sql` + rollback).
+  - Création de `apps/mepos-stock/backend/src/services/pos-stock.service.ts` (`deductStockForPosOrder`, `restoreStockForPosOrder`, `getMenuAvailability`).
+  - Branchement idempotent dans `pos-order.service.ts` (déduction au passage `preparing`/`ready`/`served`/`paid`, restitution sur `cancelled`) et `pos-payment.service.ts` (déduction sur `processPayment`, restitution sur `refundPayment`).
+  - Exposition de `GET /api/v1/pos/menu/availability` et `POST /api/v1/pos/payments/:id/refund`, câblés dans `apps/mepos-caisse/src/services/api.js` et testés dans `pos-stock.service.test.ts`.
+
 ---
 
 ## 5. Documentation & Feuille de route
