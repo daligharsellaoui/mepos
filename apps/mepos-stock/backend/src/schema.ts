@@ -337,12 +337,45 @@ CREATE TABLE IF NOT EXISTS transfer_requests (
     destination_department_id INT REFERENCES departments(id) ON DELETE SET NULL,
     ingredient_id INT REFERENCES ingredients(id) ON DELETE SET NULL,
     quantity DECIMAL(12, 4) NOT NULL,
-    status VARCHAR(20) NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+    status VARCHAR(20) NOT NULL CHECK (status IN ('pending', 'in_transit', 'approved', 'received', 'rejected')),
     requested_by INT REFERENCES users(id) ON DELETE SET NULL,
     validated_by INT REFERENCES users(id) ON DELETE SET NULL,
+    dispatched_by INT REFERENCES users(id) ON DELETE SET NULL,
+    dispatched_at TIMESTAMP WITH TIME ZONE,
+    received_by INT REFERENCES users(id) ON DELETE SET NULL,
+    received_at TIMESTAMP WITH TIME ZONE,
+    received_quantity DECIMAL(12, 4),
+    transit_loss_quantity DECIMAL(12, 4) DEFAULT 0,
+    notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE transfer_requests DROP CONSTRAINT IF EXISTS transfer_requests_status_check;
+ALTER TABLE transfer_requests ADD CONSTRAINT transfer_requests_status_check
+  CHECK (status IN ('pending', 'in_transit', 'approved', 'received', 'rejected'));
+ALTER TABLE transfer_requests ADD COLUMN IF NOT EXISTS dispatched_by INT REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE transfer_requests ADD COLUMN IF NOT EXISTS dispatched_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE transfer_requests ADD COLUMN IF NOT EXISTS received_by INT REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE transfer_requests ADD COLUMN IF NOT EXISTS received_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE transfer_requests ADD COLUMN IF NOT EXISTS received_quantity DECIMAL(12, 4);
+ALTER TABLE transfer_requests ADD COLUMN IF NOT EXISTS transit_loss_quantity DECIMAL(12, 4) DEFAULT 0;
+ALTER TABLE transfer_requests ADD COLUMN IF NOT EXISTS notes TEXT;
+
+-- Department Par Levels (Min/Target stock per point of consumption)
+CREATE TABLE IF NOT EXISTS department_par_levels (
+    id SERIAL PRIMARY KEY,
+    tenant_id INT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    department_id INT NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+    ingredient_id INT NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+    min_quantity DECIMAL(12, 4) NOT NULL DEFAULT 0,
+    par_quantity DECIMAL(12, 4) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(tenant_id, department_id, ingredient_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_par_levels_dept ON department_par_levels(tenant_id, department_id);
 
 -- ============================================================
 -- MIGRATION: Add tenant_id to existing tables (if upgrading from single-tenant schema)
@@ -768,6 +801,7 @@ CREATE TABLE IF NOT EXISTS inventory_counts (
     warehouse_id INT NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
     count_date DATE NOT NULL DEFAULT CURRENT_DATE,
     status inventory_count_status NOT NULL DEFAULT 'draft',
+    session_type VARCHAR(20) NOT NULL DEFAULT 'full',
     created_by INT REFERENCES users(id) ON DELETE SET NULL,
     counted_by INT REFERENCES users(id) ON DELETE SET NULL,
     approved_by INT REFERENCES users(id) ON DELETE SET NULL,
@@ -776,6 +810,8 @@ CREATE TABLE IF NOT EXISTS inventory_counts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE inventory_counts ADD COLUMN IF NOT EXISTS session_type VARCHAR(20) NOT NULL DEFAULT 'full';
 
 CREATE TABLE IF NOT EXISTS inventory_count_items (
     id SERIAL PRIMARY KEY,

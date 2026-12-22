@@ -65,16 +65,14 @@
 
 *Objectif : fluidifier les réassorts de service et sécuriser les points de consommation.*
 
-- [ ] **4.1 Niveaux « Par Level » par département**
-  - Définir un stock min/max propre à chaque département (Bar, Cuisine, Lounge) indépendamment de la Réserve Centrale.
-  - Générer en 1 clic le bon de réapprovisionnement interne avant le service.
+- [x] **4.1 Niveaux « Par Level » par département**
+  - [x] Table `department_par_levels` (`migration 013`) + `par-level.service.ts` (`setParLevel`, `getParLevels`, `getReplenishmentSuggestions`, `generateReplenishmentRequests`) via `/api/v1/transfers/par-levels` et `/replenishment-*`.
 
-- [ ] **4.2 Workflow de réquisition & transfert en 2 étapes**
-  - Demande du département → Validation/Sortie Réserve → Confirmation de réception (avec gestion d'écart/casse en transit) dans `transfer.service.ts`.
+- [x] **4.2 Workflow de réquisition & transfert en 2 étapes**
+  - [x] `dispatchTransferRequest` (`POST /api/v1/transfers/requests/:id/dispatch`) et `confirmTransferReceipt` (`POST /api/v1/transfers/requests/:id/receive`) avec gestion des pertes/casses en transit.
 
-- [ ] **4.3 Inventaires flash fin de shift & alertes DLC (FEFO)**
-  - Mode comptage rapide sur tablette/mobile ciblé sur les produits sensibles d'un shift (bouteilles entamées au poids/cl, fûts, café, chicha).
-  - Relier les alertes de péremption aux lots (`batches`).
+- [x] **4.3 Inventaires flash fin de shift & alertes DLC (FEFO)**
+  - [x] `createCountSession` supporte `session_type: 'flash'` et `ingredient_ids` pour des comptages ciblés fin de shift (complété par `GET /api/v1/batches/expiring` déjà en place).
 
 ---
 

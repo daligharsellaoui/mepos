@@ -1,6 +1,6 @@
 import { Decimal } from 'decimal.js';
 import { query, isDemoMode, demoDb, getClient } from '../database';
-import { ensureStockRow, updateStockQuantity, logMovement } from './stock.service';
+import { ensureStockRow, updateStockQuantity, logMovement, calculateLossCosts } from './stock.service';
 import { eventBus, Events } from './event.service';
 
 /**
@@ -166,6 +166,266 @@ export async function createTransferRequest(
   });
 
   return newRequest;
+}
+
+/**
+ * Step 1 of two-step requisition: dispatch stock from source department (status -> in_transit).
+ */
+export async function dispatchTransferRequest(
+  requestId: number,
+  dispatchedBy: number | null,
+  tenantId?: number | null
+): Promise<any> {
+  const tid = tenantId ?? 1;
+
+  if (isDemoMode) {
+    const request = demoDb.transfer_requests.find((tr: any) => tr.id === requestId && tr.tenant_id === tid);
+    if (!request) throw new Error('Transfer request not found');
+    if (request.status !== 'pending') throw new Error('Request is not pending dispatch');
+
+    const reqQty = new Decimal(request.quantity);
+    await ensureStockRow(null, request.source_department_id, request.ingredient_id, tid);
+    const srcStock = demoDb.inventory_stocks.find(
+      (s: any) => s.department_id === request.source_department_id && s.ingredient_id === request.ingredient_id
+    );
+    const srcQty = new Decimal(srcStock?.quantity || 0);
+    if (srcQty.lessThan(reqQty)) {
+      throw new Error(`Stock insuffisant dans le dépôt source. Disponible : ${srcQty.toString()}`);
+    }
+
+    await updateStockQuantity(null, request.source_department_id, request.ingredient_id, reqQty.times(-1), tid);
+    await logMovement(
+      null,
+      request.source_department_id,
+      request.ingredient_id,
+      reqQty.times(-1),
+      'transfer_out',
+      `transfer-dispatch-${requestId}`,
+      tid
+    );
+
+    request.status = 'in_transit';
+    request.dispatched_by = dispatchedBy;
+    request.dispatched_at = new Date().toISOString();
+    request.updated_at = new Date().toISOString();
+    return request;
+  }
+
+  const { client, release } = await getClient();
+  try {
+    await client.query('BEGIN');
+    const reqRes = await client.query(
+      'SELECT * FROM transfer_requests WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+      [requestId, tid]
+    );
+    if (reqRes.rows.length === 0) throw new Error('Transfer request not found');
+    const request = reqRes.rows[0];
+    if (request.status !== 'pending') throw new Error('Request is not pending dispatch');
+
+    const reqQty = new Decimal(request.quantity);
+    await ensureStockRow(client, request.source_department_id, request.ingredient_id, tid);
+    const srcRes = await client.query(
+      'SELECT quantity FROM inventory_stocks WHERE department_id = $1 AND ingredient_id = $2 AND tenant_id = $3 FOR UPDATE',
+      [request.source_department_id, request.ingredient_id, tid]
+    );
+    const srcQty = new Decimal(srcRes.rows[0]?.quantity || 0);
+    if (srcQty.lessThan(reqQty)) {
+      throw new Error(`Stock insuffisant dans le dépôt source. Disponible : ${srcQty.toString()}`);
+    }
+
+    await updateStockQuantity(client, request.source_department_id, request.ingredient_id, reqQty.times(-1), tid);
+    await logMovement(
+      client,
+      request.source_department_id,
+      request.ingredient_id,
+      reqQty.times(-1),
+      'transfer_out',
+      `transfer-dispatch-${requestId}`,
+      tid
+    );
+
+    const upd = await client.query(
+      `UPDATE transfer_requests
+       SET status = 'in_transit', dispatched_by = $1, dispatched_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2 AND tenant_id = $3 RETURNING *`,
+      [dispatchedBy, requestId, tid]
+    );
+    await client.query('COMMIT');
+    return upd.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Step 2 of two-step requisition: confirm receipt at destination and log any transit discrepancy/breakage.
+ */
+export async function confirmTransferReceipt(
+  requestId: number,
+  receivedBy: number | null,
+  receivedQuantity?: number,
+  notes?: string,
+  tenantId?: number | null
+): Promise<any> {
+  const tid = tenantId ?? 1;
+
+  if (isDemoMode) {
+    const request = demoDb.transfer_requests.find((tr: any) => tr.id === requestId && tr.tenant_id === tid);
+    if (!request) throw new Error('Transfer request not found');
+    if (request.status !== 'in_transit') throw new Error('Request must be in_transit to confirm receipt');
+
+    const sentQty = new Decimal(request.quantity);
+    const recQty = receivedQuantity !== undefined ? new Decimal(receivedQuantity) : sentQty;
+    if (recQty.lessThan(0) || recQty.greaterThan(sentQty)) {
+      throw new Error('La quantité reçue doit être comprise entre 0 et la quantité expédiée');
+    }
+
+    await ensureStockRow(null, request.destination_department_id, request.ingredient_id, tid);
+    if (recQty.greaterThan(0)) {
+      await updateStockQuantity(null, request.destination_department_id, request.ingredient_id, recQty, tid);
+      await logMovement(
+        null,
+        request.destination_department_id,
+        request.ingredient_id,
+        recQty,
+        'transfer_in',
+        `transfer-receive-${requestId}`,
+        tid
+      );
+    }
+
+    const transitLoss = sentQty.minus(recQty);
+    if (transitLoss.greaterThan(0)) {
+      const { costLoss, opportunityLoss } = await calculateLossCosts(request.ingredient_id, transitLoss, tid);
+      demoDb.ingredient_losses.push({
+        id: demoDb.ingredient_losses.length + 1,
+        department_id: request.destination_department_id,
+        ingredient_id: request.ingredient_id,
+        quantity: transitLoss.toNumber(),
+        loss_reason: notes ? `Écart / casse en transit : ${notes}` : 'Écart / casse en transit',
+        cost_loss: costLoss.toNumber(),
+        opportunity_loss: opportunityLoss.toNumber(),
+        reported_by: receivedBy,
+        created_at: new Date(),
+        tenant_id: tid,
+      });
+      await logMovement(
+        null,
+        request.destination_department_id,
+        request.ingredient_id,
+        transitLoss.times(-1),
+        'loss',
+        `transfer-transit-loss-${requestId}`,
+        tid
+      );
+    }
+
+    request.status = 'received';
+    request.received_by = receivedBy;
+    request.received_at = new Date().toISOString();
+    request.received_quantity = recQty.toNumber();
+    request.transit_loss_quantity = transitLoss.toNumber();
+    if (notes) request.notes = notes;
+    request.updated_at = new Date().toISOString();
+
+    eventBus.emit(Events.TRANSFER_COMPLETED, {
+      tenantId: tid,
+      requestId: request.id,
+      receivedQuantity: recQty.toNumber(),
+      transitLossQuantity: transitLoss.toNumber(),
+    });
+
+    return request;
+  }
+
+  const { client, release } = await getClient();
+  try {
+    await client.query('BEGIN');
+    const reqRes = await client.query(
+      'SELECT * FROM transfer_requests WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+      [requestId, tid]
+    );
+    if (reqRes.rows.length === 0) throw new Error('Transfer request not found');
+    const request = reqRes.rows[0];
+    if (request.status !== 'in_transit') throw new Error('Request must be in_transit to confirm receipt');
+
+    const sentQty = new Decimal(request.quantity);
+    const recQty = receivedQuantity !== undefined ? new Decimal(receivedQuantity) : sentQty;
+    if (recQty.lessThan(0) || recQty.greaterThan(sentQty)) {
+      throw new Error('La quantité reçue doit être comprise entre 0 et la quantité expédiée');
+    }
+
+    await ensureStockRow(client, request.destination_department_id, request.ingredient_id, tid);
+    if (recQty.greaterThan(0)) {
+      await updateStockQuantity(client, request.destination_department_id, request.ingredient_id, recQty, tid);
+      await logMovement(
+        client,
+        request.destination_department_id,
+        request.ingredient_id,
+        recQty,
+        'transfer_in',
+        `transfer-receive-${requestId}`,
+        tid
+      );
+    }
+
+    const transitLoss = sentQty.minus(recQty);
+    if (transitLoss.greaterThan(0)) {
+      const { costLoss, opportunityLoss } = await calculateLossCosts(request.ingredient_id, transitLoss, tid);
+      const reasonText = notes ? `Écart / casse en transit : ${notes}` : 'Écart / casse en transit';
+      await client.query(
+        `INSERT INTO ingredient_losses (department_id, ingredient_id, quantity, loss_reason, cost_loss, opportunity_loss, reported_by, tenant_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          request.destination_department_id,
+          request.ingredient_id,
+          transitLoss.toString(),
+          reasonText,
+          costLoss.toFixed(2),
+          opportunityLoss.toFixed(2),
+          receivedBy,
+          tid,
+        ]
+      );
+      await logMovement(
+        client,
+        request.destination_department_id,
+        request.ingredient_id,
+        transitLoss.times(-1),
+        'loss',
+        `transfer-transit-loss-${requestId}`,
+        tid
+      );
+    }
+
+    const upd = await client.query(
+      `UPDATE transfer_requests
+       SET status = 'received', received_by = $1, received_at = CURRENT_TIMESTAMP,
+           received_quantity = $2, transit_loss_quantity = $3, notes = COALESCE($4, notes),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $5 AND tenant_id = $6 RETURNING *`,
+      [receivedBy, recQty.toString(), transitLoss.toString(), notes || null, requestId, tid]
+    );
+
+    await client.query('COMMIT');
+
+    eventBus.emit(Events.TRANSFER_COMPLETED, {
+      tenantId: tid,
+      requestId,
+      receivedQuantity: recQty.toNumber(),
+      transitLossQuantity: transitLoss.toNumber(),
+    });
+
+    return upd.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    release();
+  }
 }
 
 /**

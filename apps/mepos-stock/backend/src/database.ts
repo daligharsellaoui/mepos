@@ -34,6 +34,7 @@ export const demoDb: {
   stock_movements: any[];
   ingredient_losses: any[];
   transfer_requests: any[];
+  department_par_levels: any[];
   agents: any[];
   agent_heartbeats: any[];
   tenant_settings: any[];
@@ -80,6 +81,7 @@ export const demoDb: {
   stock_movements: seedData.stock_movements,
   ingredient_losses: seedData.ingredient_losses,
   transfer_requests: seedData.transfer_requests,
+  department_par_levels: [],
   agents: seedData.agents,
   agent_heartbeats: seedData.agent_heartbeats,
   tenant_settings: seedData.tenant_settings,

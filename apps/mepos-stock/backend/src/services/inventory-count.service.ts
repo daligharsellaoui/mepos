@@ -9,11 +9,13 @@ function resolveTenantFilter(tenantId?: number | null): number | undefined {
 }
 
 export async function createCountSession(
-  data: { warehouse_id: number; notes?: string },
+  data: { warehouse_id: number; notes?: string; session_type?: 'full' | 'flash'; ingredient_ids?: number[] },
   tenantId?: number | null,
   userId?: number | null
 ): Promise<any> {
   const tid = resolveTenantFilter(tenantId) ?? 1;
+  const sessionType = data.session_type || (data.ingredient_ids?.length ? 'flash' : 'full');
+  const ingredientFilter = data.ingredient_ids?.length ? new Set(data.ingredient_ids) : null;
 
   if (isDemoMode) {
     const warehouse = demoDb.departments.find(d => d.id === data.warehouse_id && d.tenant_id === tid);
@@ -23,6 +25,7 @@ export async function createCountSession(
       id: demoDb.inventory_counts.length > 0 ? Math.max(...demoDb.inventory_counts.map((s: any) => s.id)) + 1 : 1,
       warehouse_id: data.warehouse_id,
       status: 'draft',
+      session_type: sessionType,
       notes: data.notes || null,
       created_by: userId || null,
       approved_by: null,
@@ -33,7 +36,9 @@ export async function createCountSession(
     };
     demoDb.inventory_counts.push(newSession);
 
-    const stocks = demoDb.inventory_stocks.filter((s: any) => s.department_id === data.warehouse_id);
+    const stocks = demoDb.inventory_stocks.filter(
+      (s: any) => s.department_id === data.warehouse_id && (!ingredientFilter || ingredientFilter.has(s.ingredient_id))
+    );
     stocks.forEach((s: any) => {
       demoDb.inventory_count_items.push({
         id: demoDb.inventory_count_items.length > 0 ? Math.max(...demoDb.inventory_count_items.map((i: any) => i.id)) + 1 : 1,
@@ -51,6 +56,7 @@ export async function createCountSession(
       tenantId: tid,
       countSessionId: newSession.id,
       warehouseId: data.warehouse_id,
+      sessionType,
       itemCount: stocks.length,
     });
 
@@ -62,16 +68,21 @@ export async function createCountSession(
     await client.query('BEGIN');
 
     const result = await client.query(
-      `INSERT INTO inventory_counts (warehouse_id, status, notes, counted_by, tenant_id)
-       VALUES ($1, 'draft', $2, $3, $4) RETURNING *`,
-      [data.warehouse_id, data.notes || null, userId, tid]
+      `INSERT INTO inventory_counts (warehouse_id, status, session_type, notes, counted_by, tenant_id)
+       VALUES ($1, 'draft', $2, $3, $4, $5) RETURNING *`,
+      [data.warehouse_id, sessionType, data.notes || null, userId, tid]
     );
     const newSession = result.rows[0];
 
-    const stocks = await client.query(
-      'SELECT ingredient_id, quantity FROM inventory_stocks WHERE department_id = $1 AND tenant_id = $2',
-      [data.warehouse_id, tid]
-    );
+    const stocks = data.ingredient_ids?.length
+      ? await client.query(
+          'SELECT ingredient_id, quantity FROM inventory_stocks WHERE department_id = $1 AND tenant_id = $2 AND ingredient_id = ANY($3::int[])',
+          [data.warehouse_id, tid, data.ingredient_ids]
+        )
+      : await client.query(
+          'SELECT ingredient_id, quantity FROM inventory_stocks WHERE department_id = $1 AND tenant_id = $2',
+          [data.warehouse_id, tid]
+        );
 
     for (const stock of stocks.rows) {
       await client.query(

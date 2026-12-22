@@ -155,6 +155,12 @@ export function createTypedApi(client) {
       api.post(`/transfers/requests/${id}/validate`, { validated_by: validatedBy }),
     rejectTransferRequest: (id, validatedBy) =>
       api.post(`/transfers/requests/${id}/reject`, { validated_by: validatedBy }),
+    dispatchTransferRequest: (id) => api.post(`/transfers/requests/${id}/dispatch`),
+    receiveTransferRequest: (id, data) => api.post(`/transfers/requests/${id}/receive`, data),
+    getParLevels: (params) => api.get('/transfers/par-levels', { params }),
+    setParLevel: (data) => api.post('/transfers/par-levels', data),
+    getReplenishmentSuggestions: (params) => api.get('/transfers/replenishment-suggestions', { params }),
+    generateReplenishmentRequests: (data) => api.post('/transfers/replenishment-generate', data),
 
     // ── Forecast ──
     getForecast: () => api.get('/forecast'),

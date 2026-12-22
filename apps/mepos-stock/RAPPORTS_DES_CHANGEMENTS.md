@@ -106,6 +106,18 @@
 
 ---
 
+## 7. Pilotage des flux multi-stocks (Phase 4)
+
+### 7.1 Absence de Par Levels, de validation de réception en transit et d'inventaires flash
+- **Problème (X) :** Les points de consommation (Bar, Cuisine, Lounge) ne disposaient pas de niveaux cibles (`Par Level`) pour automatiser leur réassort avant service, les transferts s'exécutaient en un seul bloc sans constat d'écart/casse à la réception, et chaque inventaire physique chargeait tout le catalogue sans mode rapide fin de shift.
+- **Solution (Y) :**
+  - Création de `department_par_levels` et extension de `transfer_requests` / `inventory_counts` (`schema.ts`, migration `013_multi_stock_par_levels_and_transit.sql` + rollback).
+  - Création de `par-level.service.ts` et des endpoints `/api/v1/transfers/par-levels`, `/replenishment-suggestions` et `/replenishment-generate`.
+  - Ajout de `dispatchTransferRequest` (`in_transit`) et `confirmTransferReceipt` (`received` + enregistrement automatique des casses en transit dans `ingredient_losses`) dans `transfer.service.ts` et `routes/transfers.ts`.
+  - Ajout du mode `session_type: 'flash'` avec filtrage `ingredient_ids` dans `inventory-count.service.ts` et `routes/inventory-counts.ts`, validé par `multi-stock-flow.test.ts`.
+
+---
+
 ## 5. Documentation & Feuille de route
 - **Problème (X) :** La documentation ne reflétait plus l'état v4.1.0 ni les deux modes d'intégration POS (`mepos-caisse` natif vs caisse tierce fermée).
 - **Solution (Y) :** Mise à jour de `architecture.md` et `FEATURES_v4.md`, création de `apps/mepos-stock/PLAN_AMELIORATIONS_TEMP.md` et de ce rapport `RAPPORTS_DES_CHANGEMENTS.md`.

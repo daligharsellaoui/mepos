@@ -80,7 +80,7 @@ router.get('/:id/discrepancies', async (req: Request, res: Response) => {
 });
 
 router.post('/', async (req: Request, res: Response) => {
-  const { warehouse_id, notes } = req.body;
+  const { warehouse_id, notes, session_type, ingredient_ids } = req.body;
 
   if (!warehouse_id) {
     return res.status(400).json({ status: 'error', message: 'Missing required fields' });
@@ -88,7 +88,12 @@ router.post('/', async (req: Request, res: Response) => {
 
   try {
     const data = await createCountSession(
-      { warehouse_id: parseInt(warehouse_id, 10), notes },
+      {
+        warehouse_id: parseInt(warehouse_id, 10),
+        notes,
+        session_type,
+        ingredient_ids: Array.isArray(ingredient_ids) ? ingredient_ids.map((id: any) => parseInt(id, 10)) : undefined,
+      },
       req.tenantId,
       req.user?.id || null
     );
