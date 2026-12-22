@@ -36,6 +36,17 @@ export interface APIConnectorConfig {
   timeout: number;
 }
 
+export interface CSVColumnMapping {
+  ticketId?: string;
+  ticketDate?: string;
+  productId?: string;
+  productName?: string;
+  quantity?: string;
+  unitPrice?: string;
+  totalAmount?: string;
+  departmentId?: string;
+}
+
 export interface CSVConnectorConfig {
   type: 'csv';
   watchDirectory: string;
@@ -43,6 +54,8 @@ export interface CSVConnectorConfig {
   delimiter: string;
   encoding: string;
   pollingInterval: number;
+  columnMapping?: CSVColumnMapping;
+  defaultDepartmentId?: number;
 }
 
 export interface WebhookConnectorConfig {
@@ -69,7 +82,9 @@ export interface NormalizedTicket {
 }
 
 export interface NormalizedTicketItem {
-  recipe_id: number;
+  recipe_id?: number;
+  external_product_id?: string;
+  external_product_name?: string;
   quantity: number;
   unit_price: number;
   quantity_served?: number;
@@ -166,8 +181,20 @@ export abstract class BaseConnector {
     return summary;
   }
 
+  private static factories = new Map<string, new (config: any) => BaseConnector>();
+
+  /** Register a connector implementation for a given type */
+  static register(type: string, ctor: new (config: any) => BaseConnector): void {
+    BaseConnector.factories.set(type, ctor);
+  }
+
   /** Factory method to create the appropriate connector */
   static create(type: string, config: ConnectorConfig): BaseConnector {
+    const Registered = BaseConnector.factories.get(type);
+    if (Registered) {
+      return new Registered(config);
+    }
+
     switch (type) {
       case 'database': {
         // Lazy import to avoid circular dependencies

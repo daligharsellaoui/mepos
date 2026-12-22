@@ -1,7 +1,7 @@
 # mePOS STOCK — Architecture Document
 
-> **Version:** 3.4.0  
-> **Last Updated:** July 22, 2026  
+> **Version:** 4.1.0  
+> **Last Updated:** December 22, 2026  
 > **Stack:** Vue 3 + JavaScript (Frontend) · Express + TypeScript (Backend) · PostgreSQL · Docker
 
 ---
@@ -31,6 +31,13 @@ mePOS-STOCK/
 │   │   ├── database.ts             # PG pool & demo in-memory DB
 │   │   ├── schema.ts               # DDL, indexes, seed data
 │   │   ├── simulator.ts            # Background sales simulator
+│   │   ├── connectors/             # POS data acquisition connectors
+│   │   │   ├── base.connector.ts   # Abstract connector & NormalizedTicket contract
+│   │   │   ├── registry.ts         # Per-agent connector lifecycle & health checks
+│   │   │   ├── database.connector.ts # External POS DB polling (PG/MySQL/MSSQL/SQLite)
+│   │   │   ├── api.connector.ts    # External POS REST API polling
+│   │   │   ├── csv.connector.ts    # CSV/XLSX Z-report & sales file parser
+│   │   │   └── webhook.connector.ts# Signed webhook payload ingestion
 │   │   ├── services/               # Business logic layer
 │   │   │   ├── auth.service.ts     # User CRUD, login, bcrypt wrappers
 │   │   │   ├── stock.service.ts    # Stock read/write, deductions, loss calc + STOCK_RECOVERED
@@ -56,7 +63,7 @@ mePOS-STOCK/
 │   │       ├── notifications.ts    # 8 notification endpoints + preferences
 │   │       └── push.ts             # Web Push subscription management
 │   ├── dist/                       # Compiled JS
-│   ├── logs/                       # Morgan access logs
+│   ├── logs/                       # Morgan access logs (rotated daily / 10MB max via rotating-file-stream)
 │   ├── Dockerfile                  # Multi-stage build (node:20-alpine)
 │   ├── package.json
 │   ├── tsconfig.json

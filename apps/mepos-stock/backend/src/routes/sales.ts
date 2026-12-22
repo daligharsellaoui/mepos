@@ -1,9 +1,24 @@
 import { Router, Request, Response } from 'express';
+import multer from 'multer';
 import { authMiddleware } from './auth';
 import { tenantContextMiddleware } from '../middleware/tenantContext';
 import { syncTickets, getSalesStats, getSalesHistory } from '../services/sales.service';
+import { CSVConnector, CSVColumnMapping } from '../connectors';
 
 const router = Router();
+
+const salesFileUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const lower = file.originalname.toLowerCase();
+    if (lower.endsWith('.csv') || lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Formats acceptés : CSV, XLSX, XLS'));
+    }
+  },
+});
 
 router.use(authMiddleware);
 router.use(tenantContextMiddleware);
@@ -27,6 +42,61 @@ router.post('/sync', async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error syncing sales ticket:', error);
     res.status(400).json({ status: 'error', message: error.message || 'Error processing sales sync' });
+  }
+});
+
+/**
+ * POST /api/v1/sales/import-file
+ * Upload and sync a CSV/XLSX sales export or Z-report from a closed third-party POS
+ */
+router.post('/import-file', salesFileUpload.single('file'), async (req: Request, res: Response) => {
+  if (!req.file) {
+    return res.status(400).json({ status: 'error', message: 'Aucun fichier fourni' });
+  }
+
+  const departmentId = parseInt(String(req.body.department_id || ''), 10);
+  if (!departmentId || Number.isNaN(departmentId)) {
+    return res.status(400).json({ status: 'error', message: 'department_id requis' });
+  }
+
+  try {
+    let columnMapping: CSVColumnMapping | undefined;
+    if (req.body.column_mapping) {
+      columnMapping = typeof req.body.column_mapping === 'string'
+        ? JSON.parse(req.body.column_mapping)
+        : req.body.column_mapping;
+    }
+
+    const connector = new CSVConnector({
+      type: 'csv',
+      watchDirectory: '',
+      filePattern: '*.csv',
+      delimiter: req.body.delimiter ? String(req.body.delimiter) : '',
+      encoding: 'utf-8',
+      pollingInterval: 0,
+      columnMapping,
+      defaultDepartmentId: departmentId,
+    });
+
+    const tickets = connector.parseBuffer(req.file.buffer, req.file.originalname, departmentId);
+    if (tickets.length === 0) {
+      return res.status(400).json({ status: 'error', message: 'Aucune ligne de vente valide trouvée dans le fichier' });
+    }
+
+    const connectorType = req.body.connector_type ? String(req.body.connector_type) : 'csv_z_report';
+    const result = await syncTickets(departmentId, tickets, req.tenantId, connectorType);
+
+    res.json({
+      status: 'success',
+      parsed_tickets_count: tickets.length,
+      synced_tickets_count: result.syncedTicketsCount,
+      deducted_stocks: result.deductedStocks,
+      warnings: result.warnings,
+      unmapped_products: result.unmappedProducts,
+    });
+  } catch (error: any) {
+    console.error('Error importing sales file:', error);
+    res.status(400).json({ status: 'error', message: error.message || 'Erreur lors de l\'import des ventes' });
   }
 });
 

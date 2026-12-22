@@ -361,3 +361,18 @@ All tables follow multi-tenancy pattern with `tenant_id`, RLS policies, and opti
 ### Multi-tenancy
 
 All new entities inherit the existing `tenant_id` column isolation pattern. Every query is scoped by tenant. RLS policies are enforced on all new tables via `current_setting('app.current_tenant')`.
+
+---
+
+## 9. Dual-Mode POS Integration & Roadmap (`mepos-stock` v4.1+)
+
+mePOS Stock supports two POS deployment models for restaurants, cafés, bars, and lounges:
+
+1. **Full Suite (`mepos-caisse` + `mepos-stock`)**: Native real-time linkage between `pos_menu_items`, `recipes`, and `departments` (Bar, Kitchen, Lounge), with automatic stock deduction on order/payment and stock restoration on cancellation/refund.
+2. **Closed Third-Party POS ("Black-Box" Mode)**: Non-intrusive ingestion when source code or direct database access to the existing POS is unavailable:
+   - `CSVConnector` (`csv.connector.ts`): Folder watch & CSV/XLSX Z-report / sales export normalization with configurable column mapping.
+   - `WebhookConnector` (`webhook.connector.ts`): HMAC-SHA256 verified webhook ingestion + IP allowlist.
+   - `DatabaseConnector` & `APIConnector`: Direct read-only DB or REST polling when available.
+   - Pending Mapping Replay Queue (planned): Holds unmapped POS sales lines and replays stock deductions automatically once mapped.
+
+See [PLAN_AMELIORATIONS_TEMP.md](file:///c:/Users/smairia/Desktop/MePos/apps/mepos-stock/PLAN_AMELIORATIONS_TEMP.md) for the active implementation checklist.

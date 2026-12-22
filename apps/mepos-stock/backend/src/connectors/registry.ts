@@ -6,7 +6,16 @@
  */
 
 import { BaseConnector, ConnectorConfig, ConnectorHealth } from './base.connector';
+import { DatabaseConnector } from './database.connector';
+import { APIConnector } from './api.connector';
+import { CSVConnector } from './csv.connector';
+import { WebhookConnector } from './webhook.connector';
 import { query } from '../database';
+
+BaseConnector.register('database', DatabaseConnector);
+BaseConnector.register('api', APIConnector);
+BaseConnector.register('csv', CSVConnector);
+BaseConnector.register('webhook', WebhookConnector);
 
 export interface ConnectorInfo {
   agentId: number;

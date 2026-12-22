@@ -1,0 +1,71 @@
+# Rapports des Changements — `mepos-stock`
+
+> Ce document recense l'ensemble des anomalies, dettes techniques et manques fonctionnels identifiés sur la branche `anis-features`, selon le format : **Problème trouvé (X) ➔ Solution mise en place (Y)**.
+
+---
+
+## 1. Sécurité & Configuration Backend
+
+### 1.1 Rate limiting désactivé
+- **Problème (X) :** Dans `apps/mepos-stock/backend/src/index.ts`, `globalLimiter` et `authLimiter` étaient commentés, exposant `/api/v1/auth` aux attaques par force brute et l'API aux abus de requêtes.
+- **Solution (Y) :** Réactivation de `globalLimiter` (500 requêtes / 15 min par IP) globalement et de `authLimiter` (20 tentatives / 15 min par IP) sur `/api/v1/auth`.
+
+### 1.2 Limite de payload JSON trop permissive globalement
+- **Problème (X) :** `bodyParser.json({ limit: '10mb' })` était appliqué sur toutes les routes de l'API, augmentant inutilement la surface d'exposition aux gros payloads.
+- **Solution (Y) :** Limite globale abaissée à `1mb` dans `apps/mepos-stock/backend/src/index.ts`, tout en conservant `10mb` uniquement sur `/api/v1/import/products`.
+
+### 1.3 Logs HTTP sans rotation
+- **Problème (X) :** `morgan` écrivait dans `logs/access.log` via un simple `fs.createWriteStream(..., { flags: 'a' })`, faisant grossir le fichier indéfiniment en production.
+- **Solution (Y) :** Installation de `rotating-file-stream` et configuration d'une rotation quotidienne et par taille (`interval: '1d'`, `size: '10M'`) dans `apps/mepos-stock/backend/src/index.ts`.
+
+---
+
+## 2. Qualité de code, Linter & Tests Frontend
+
+### 2.1 ESLint bloqué par une dépendance manquante + 16 erreurs de lint
+- **Problème (X) :** `npx eslint apps/mepos-stock` échouait immédiatement avec `Error: Cannot find module 'vue-eslint-parser'`. Une fois débloqué, 16 erreurs existaient (9 `prefer-const`, `@typescript-eslint/no-namespace` dans `tenantContext.ts`, `no-unsafe-function-type` dans `mappings.ts`, `no-empty-object-type` dans `agent.service.ts`, `clients` non déclaré dans `public/sw.js`, et `vue/no-use-v-if-with-v-for` dans `SuppliersView.vue`).
+- **Solution (Y) :** Installation de `vue-eslint-parser` à la racine, correction automatique des 9 `prefer-const` via `--fix`, et correction ciblée des 7 erreurs restantes (0 erreur ESLint sur `apps/mepos-stock`).
+
+### 2.2 Échecs de la suite de tests Frontend (Vitest)
+- **Problème (X) :**
+  1. `useOffline.test.js` et `usePolling.test.js` échouaient à l'import car `@vue/test-utils` n'était pas résolu dans `node_modules`.
+  2. `auth.test.js` échouait sur `handles invalid JSON in localStorage gracefully` car `init()` dans `apps/mepos-stock/frontend/src/stores/auth.js` laissait `mepos_token` dans `localStorage` lorsque `mepos_user` était corrompu.
+- **Solution (Y) :** Installation de `@vue/test-utils` en `devDependencies` à la racine et appel à `clearSession()` dans `init()` de `auth.js` si `savedUser` ou `savedToken` est absent/invalide. Résultat : **4/4 suites, 56/56 tests frontend passés**.
+
+---
+
+## 3. Nettoyage & Performance Frontend
+
+### 3.1 Reliquats de vues React/TSX dans un frontend Vue 3
+- **Problème (X) :** Cinq fichiers `.tsx` obsolètes (`Dashboard.tsx`, `Inventory.tsx`, `LossTracker.tsx`, `Settings.tsx`, `StockTransfer.tsx`) étaient présents en doublon avec les vues `.vue` dans `apps/mepos-stock/frontend/src/views/`.
+- **Solution (Y) :** Vérification qu'aucun import ne pointait vers eux, puis suppression des 5 fichiers (vérifié par `vite build`).
+
+### 3.2 Image statique surdimensionnée dans le bundle
+- **Problème (X) :** `apps/mepos-stock/frontend/src/assets/section.png` pesait `2 447,84 kB` dans le build de production.
+- **Solution (Y) :** Conversion en `section.webp` (`287,75 kB`, soit ~88 % de réduction), mise à jour de l'import dans `LandingPage.vue` et suppression de `section.png`.
+
+---
+
+## 4. Intégration POS Bi-Mode (Phase 1.1)
+
+### 4.1 Connecteurs CSV/XLSX et Webhook manquants pour les caisses tierces « boîte noire »
+- **Problème (X) :** `base.connector.ts` déclarait les connecteurs `csv` et `webhook` dans `BaseConnector.create()`, mais `csv.connector.ts` et `webhook.connector.ts` n'existaient pas. Impossible donc d'ingérer les exports ventes/rapports Z ou webhooks d'une caisse tierce sans accès au code ou à la base de données.
+- **Solution (Y) :**
+  - Création de `apps/mepos-stock/backend/src/connectors/csv.connector.ts` (surveillance de dossier, parsing CSV/XLSX, mapping de colonnes configurable `CSVColumnMapping` avec alias FR/EN, décimales virgule/point, regroupement par ticket ou génération de ticket synthétique pour rapports Z).
+  - Création de `apps/mepos-stock/backend/src/connectors/webhook.connector.ts` (vérification de signature HMAC-SHA256 via `crypto.timingSafeEqual`, allowlist IP, file d'ingestion normalisée).
+  - Ajout de l'endpoint `POST /api/v1/sales/import-file` dans `apps/mepos-stock/backend/src/routes/sales.ts` pour importer et synchroniser un fichier CSV/XLSX de ventes directement vers `syncTickets`.
+
+### 4.2 Contrat `NormalizedTicketItem` et factory `BaseConnector.create()` incompatibles avec les POS externes et Vitest
+- **Problème (X) :**
+  1. `NormalizedTicketItem` imposait `recipe_id: number`, alors qu'une caisse externe fournit un `external_product_id` ou un nom d'article à résoudre via `product_mappings`.
+  2. `BaseConnector.create()` utilisait `require('./csv.connector')` dynamiquement, ce qui échouait sous Vitest (transformateur ESM).
+- **Solution (Y) :**
+  - Ajout des champs optionnels `external_product_id` et `external_product_name` (et `recipe_id?`) sur `NormalizedTicketItem` dans `base.connector.ts`.
+  - Ajout de `BaseConnector.register(type, ctor)` et enregistrement explicite des 4 connecteurs (`database`, `api`, `csv`, `webhook`) dans `connectors/index.ts` et `connectors/registry.ts`.
+  - Ajout de 7 tests unitaires dans `apps/mepos-stock/backend/src/connectors/__tests__/connectors.test.ts` (**8/8 suites, 149/149 tests backend passés**).
+
+---
+
+## 5. Documentation & Feuille de route
+- **Problème (X) :** La documentation ne reflétait plus l'état v4.1.0 ni les deux modes d'intégration POS (`mepos-caisse` natif vs caisse tierce fermée).
+- **Solution (Y) :** Mise à jour de `architecture.md` et `FEATURES_v4.md`, création de `apps/mepos-stock/PLAN_AMELIORATIONS_TEMP.md` et de ce rapport `RAPPORTS_DES_CHANGEMENTS.md`.
