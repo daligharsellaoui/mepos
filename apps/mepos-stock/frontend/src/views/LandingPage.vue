@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import sideLogoSrc from '../assets/sidelogo.png'
-import sectionSrc from '../assets/section.png'
+import sectionSrc from '../assets/section.webp'
 import '../styles/landing.css'
 
 const router = useRouter()
