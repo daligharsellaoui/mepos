@@ -64,6 +64,15 @@
   - Ajout de `BaseConnector.register(type, ctor)` et enregistrement explicite des 4 connecteurs (`database`, `api`, `csv`, `webhook`) dans `connectors/index.ts` et `connectors/registry.ts`.
   - Ajout de 7 tests unitaires dans `apps/mepos-stock/backend/src/connectors/__tests__/connectors.test.ts` (**8/8 suites, 149/149 tests backend passés**).
 
+### 4.3 Pertes de ventes sur produits non mappés & tickets vides bloqués (Phase 1.2)
+- **Problème (X) :** Lors d'une synchronisation de ventes (`sales.service.ts`), les articles non mappés étaient simplement ignorés avec un avertissement sans jamais être rejoués après correction du mapping ; de plus, en mode PostgreSQL, un ticket dont aucun article n'était mappé insérait une ligne `sales_tickets` vide, bloquant tout re-traitement ultérieur par le contrôle d'idempotence.
+- **Solution (Y) :**
+  - Création de la table `pending_sales_items` (`schema.ts`, migration `010_pending_sales_queue.sql` + rollback, `demoDb.pending_sales_items`).
+  - Création de `apps/mepos-stock/backend/src/services/pending-sales.service.ts` : mise en file dédupliquée des lignes non mappées, enregistrement automatique des nouveaux produits inconnus dans `product_mappings` (`unmapped`), et fonction `replayPendingSales`.
+  - Mise à jour de `sales.service.ts` (report d'insertion `sales_tickets` après résolution des articles) et de `mapping.service.ts` (rejeu automatique dès qu'un mapping passe à `mapped` ou `ignored`).
+  - Ajout des endpoints `GET /api/v1/sales/pending-queue` et `POST /api/v1/sales/replay-pending` dans `routes/sales.ts`, couverts par 3 tests dans `pending-sales-replay.test.ts` (**9/9 suites, 152/152 tests backend passés**).
+  - Ajout de l'indicateur visuel de file de rejeu (compteur, bannière d'alerte, badge par produit et bouton « Rejouer maintenant ») dans `ProductMappingView.vue`, `stores/mappings.js` et `@mepos/api-client`.
+
 ---
 
 ## 5. Documentation & Feuille de route

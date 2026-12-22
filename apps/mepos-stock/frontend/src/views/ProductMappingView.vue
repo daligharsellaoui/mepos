@@ -22,6 +22,17 @@ const autoMatchResults = ref(null)
 const recipes = computed(() => app.recipes || [])
 const mappings = computed(() => mappingStore.mappings)
 const stats = computed(() => mappingStore.stats)
+const pendingQueueCount = computed(() => mappingStore.pendingQueueCount)
+const pendingQueueSummary = computed(() => mappingStore.pendingQueueSummary)
+const isReplaying = computed(() => mappingStore.isReplaying)
+
+const pendingByExternalId = computed(() => {
+  const map = {}
+  for (const item of pendingQueueSummary.value) {
+    map[item.external_product_id] = item
+  }
+  return map
+})
 
 const filteredExternal = computed(() => {
   let list = mappings.value
@@ -162,8 +173,18 @@ async function refresh() {
   await Promise.all([
     mappingStore.fetchMappings(),
     mappingStore.fetchStats(),
+    mappingStore.fetchPendingQueue(),
     app.fetchData(auth.user)
   ])
+}
+
+async function triggerReplayPending() {
+  try {
+    await mappingStore.replayPending()
+    await refresh()
+  } catch (err) {
+    console.error('Replay error:', err)
+  }
 }
 
 function getStatusClass(status) {
@@ -194,6 +215,7 @@ onMounted(async () => {
   await Promise.all([
     mappingStore.fetchMappings(),
     mappingStore.fetchStats(),
+    mappingStore.fetchPendingQueue(),
     app.fetchData(auth.user)
   ])
 })
@@ -240,6 +262,11 @@ onMounted(async () => {
         <span class="stat-label">Ignorés</span>
       </div>
       <div class="stat-divider"></div>
+      <div class="stat-item stat-unmapped">
+        <span class="stat-number">{{ pendingQueueCount }}</span>
+        <span class="stat-label">Ventes en attente</span>
+      </div>
+      <div class="stat-divider"></div>
       <div class="stat-item stat-progress">
         <span class="stat-number">{{ stats?.completionPercentage || 0 }}%</span>
         <span class="stat-label">Complétion</span>
@@ -249,6 +276,20 @@ onMounted(async () => {
           <div class="progress-fill" :style="{ width: (stats?.completionPercentage || 0) + '%' }"></div>
         </div>
       </div>
+    </div>
+
+    <!-- Pending Sales Replay Banner -->
+    <div v-if="pendingQueueCount > 0" class="pending-replay-banner">
+      <div class="banner-content">
+        <span class="banner-icon">⏳</span>
+        <span>
+          <strong>{{ pendingQueueCount }}</strong> ligne(s) de vente POS sont en attente de mapping
+          ({{ pendingQueueSummary.length }} produit(s) concerné(s)) — le stock sera déduit automatiquement dès le mapping.
+        </span>
+      </div>
+      <button v-if="isAdmin" class="btn btn-sm btn-primary" :disabled="isReplaying" @click="triggerReplayPending">
+        {{ isReplaying ? 'Rejeu...' : 'Rejouer maintenant' }}
+      </button>
     </div>
 
     <!-- Mapping Mode Banner -->
@@ -305,7 +346,12 @@ onMounted(async () => {
                           'clickable': mapping.mapping_status === 'unmapped' }]"
                @click="selectExternal(mapping)">
             <div class="card-header">
-              <span class="card-name">{{ mapping.external_product_name || 'Sans nom' }}</span>
+              <span class="card-name">
+                {{ mapping.external_product_name || 'Sans nom' }}
+                <span v-if="pendingByExternalId[mapping.external_product_id]" class="pending-chip">
+                  ⏳ {{ pendingByExternalId[mapping.external_product_id].total_quantity }} en attente
+                </span>
+              </span>
               <span :class="['status-badge', getStatusClass(mapping.mapping_status)]">
                 {{ getStatusLabel(mapping.mapping_status) }}
               </span>
@@ -1177,6 +1223,31 @@ onMounted(async () => {
     width: 100%;
     order: 10;
   }
+}
+
+.pending-replay-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-md, 8px);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+.pending-chip {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
 @media (max-width: 600px) {

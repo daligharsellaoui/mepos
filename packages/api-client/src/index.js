@@ -140,6 +140,11 @@ export function createTypedApi(client) {
     // ── Sales ──
     getSalesStats: (params) => api.get('/sales/stats', { params }),
     getSalesHistory: () => api.get('/sales/history'),
+    getPendingSalesQueue: (params) => api.get('/sales/pending-queue', { params }),
+    replayPendingSales: (data) => api.post('/sales/replay-pending', data),
+    importSalesFile: (formData) => api.post('/sales/import-file', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
 
     // ── Transfers ──
     getTransfers: () => api.get('/transfers'),

@@ -12,6 +12,9 @@ export const useMappingStore = defineStore('mappings', () => {
   const statusFilter = ref('')
   const connectorFilter = ref('')
   const totalCount = ref(0)
+  const pendingQueueCount = ref(0)
+  const pendingQueueSummary = ref([])
+  const isReplaying = ref(false)
 
   const filteredList = computed(() => {
     return mappings.value
@@ -55,12 +58,39 @@ export const useMappingStore = defineStore('mappings', () => {
     }
   }
 
+  async function fetchPendingQueue() {
+    try {
+      const { data: res } = await api.getPendingSalesQueue({ status: 'pending' })
+      if (res.status === 'success') {
+        pendingQueueCount.value = res.data.totalPendingCount || 0
+        pendingQueueSummary.value = res.data.summaryByProduct || []
+      }
+    } catch (err) {
+      console.error('Failed to fetch pending sales queue:', err)
+    }
+  }
+
+  async function replayPending(payload = {}) {
+    isReplaying.value = true
+    try {
+      const { data: res } = await api.replayPendingSales(payload)
+      if (res.status === 'success') {
+        await fetchPendingQueue()
+        return res.data
+      }
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Erreur lors du rejeu des ventes'
+      throw err
+    } finally {
+      isReplaying.value = false
+    }
+  }
+
   async function createMapping(data) {
     try {
       const { data: res } = await api.createMapping(data)
       if (res.status === 'success') {
-        await fetchMappings()
-        await fetchStats()
+        await Promise.all([fetchMappings(), fetchStats(), fetchPendingQueue()])
         return res.data
       }
     } catch (err) {
@@ -73,8 +103,7 @@ export const useMappingStore = defineStore('mappings', () => {
     try {
       const { data: res } = await api.updateMapping(id, data)
       if (res.status === 'success') {
-        await fetchMappings()
-        await fetchStats()
+        await Promise.all([fetchMappings(), fetchStats(), fetchPendingQueue()])
         return res.data
       }
     } catch (err) {
@@ -100,8 +129,7 @@ export const useMappingStore = defineStore('mappings', () => {
     try {
       const { data: res } = await api.bulkMapMappings({ mappings: mappingData })
       if (res.status === 'success') {
-        await fetchMappings()
-        await fetchStats()
+        await Promise.all([fetchMappings(), fetchStats(), fetchPendingQueue()])
         return res.data
       }
     } catch (err) {
@@ -165,12 +193,17 @@ export const useMappingStore = defineStore('mappings', () => {
     statusFilter,
     connectorFilter,
     totalCount,
+    pendingQueueCount,
+    pendingQueueSummary,
+    isReplaying,
     filteredList,
     mappedCount,
     unmappedStatsCount,
     completionPercentage,
     fetchMappings,
     fetchStats,
+    fetchPendingQueue,
+    replayPending,
     createMapping,
     updateMapping,
     deleteMapping,

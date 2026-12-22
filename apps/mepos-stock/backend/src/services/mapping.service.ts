@@ -1,5 +1,6 @@
 import { query, getClient, isDemoMode, demoDb } from '../database';
 import { eventBus, Events } from './event.service';
+import { replayPendingSales } from './pending-sales.service';
 
 /**
  * Levenshtein distance for fuzzy matching
@@ -192,6 +193,16 @@ export async function createMapping(
     (demoDb as any).product_mappings.push(newMapping);
 
     eventBus.emit(Events.MAPPING_CREATED, { tenantId, mapping: newMapping });
+    if (mapping_status === 'mapped' || mapping_status === 'ignored') {
+      try {
+        await replayPendingSales(tenantId, {
+          externalProductId: external_product_id,
+          connectorType: connector_type,
+        });
+      } catch (err) {
+        console.error('[Mapping] Pending sales replay error on create:', err);
+      }
+    }
     return newMapping;
   }
 
@@ -204,6 +215,16 @@ export async function createMapping(
 
   const mapping = result.rows[0];
   eventBus.emit(Events.MAPPING_CREATED, { tenantId, mapping });
+  if (mapping_status === 'mapped' || mapping_status === 'ignored') {
+    try {
+      await replayPendingSales(tenantId, {
+        externalProductId: external_product_id,
+        connectorType: connector_type,
+      });
+    } catch (err) {
+      console.error('[Mapping] Pending sales replay error on create:', err);
+    }
+  }
   return mapping;
 }
 
@@ -233,6 +254,16 @@ export async function updateMapping(
     mapping.updated_at = new Date();
 
     eventBus.emit(Events.MAPPING_UPDATED, { tenantId, mapping });
+    if (mapping.mapping_status === 'mapped' || mapping.mapping_status === 'ignored') {
+      try {
+        await replayPendingSales(tenantId, {
+          externalProductId: mapping.external_product_id,
+          connectorType: mapping.connector_type,
+        });
+      } catch (err) {
+        console.error('[Mapping] Pending sales replay error on update:', err);
+      }
+    }
     return mapping;
   }
 
@@ -268,6 +299,16 @@ export async function updateMapping(
   const mapping = result.rows[0];
   if (mapping) {
     eventBus.emit(Events.MAPPING_UPDATED, { tenantId, mapping });
+    if (mapping.mapping_status === 'mapped' || mapping.mapping_status === 'ignored') {
+      try {
+        await replayPendingSales(tenantId, {
+          externalProductId: mapping.external_product_id,
+          connectorType: mapping.connector_type,
+        });
+      } catch (err) {
+        console.error('[Mapping] Pending sales replay error on update:', err);
+      }
+    }
   }
   return mapping || null;
 }
@@ -341,6 +382,11 @@ export async function bulkMap(
         stats.errors.push(`Error mapping ${m.external_product_id}: ${error.message}`);
       }
     }
+    try {
+      await replayPendingSales(tenantId);
+    } catch (err) {
+      console.error('[Mapping] Pending sales replay error on bulkMap:', err);
+    }
     return stats;
   }
 
@@ -380,6 +426,12 @@ export async function bulkMap(
     stats.errors.push(`Transaction error: ${error.message}`);
   } finally {
     release();
+  }
+
+  try {
+    await replayPendingSales(tenantId);
+  } catch (err) {
+    console.error('[Mapping] Pending sales replay error on bulkMap:', err);
   }
 
   return stats;

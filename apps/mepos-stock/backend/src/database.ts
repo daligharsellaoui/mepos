@@ -41,6 +41,7 @@ export const demoDb: {
   suppliers: any[];
   purchases: any[];
   product_mappings: any[];
+  pending_sales_items: any[];
   activity_journal: any[];
   purchase_orders: any[];
   purchase_order_items: any[];
@@ -85,6 +86,7 @@ export const demoDb: {
   suppliers: seedData.suppliers,
   purchases: seedData.purchases,
   product_mappings: [],
+  pending_sales_items: [],
   activity_journal: [],
   purchase_orders: [],
   purchase_order_items: [],

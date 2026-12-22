@@ -2,10 +2,12 @@ import { Decimal } from 'decimal.js';
 import { query, isDemoMode, demoDb, getClient } from '../database';
 import { getEffectiveDepartmentId, processSaleDeduction } from './stock.service';
 import { resolveExternalProductId } from './mapping.service';
+import { queuePendingSalesItem } from './pending-sales.service';
 import { eventBus, Events } from './event.service';
 
 interface SyncResult {
   syncedTicketsCount: number;
+  queuedPendingCount: number;
   deductedStocks: any[];
   warnings: string[];
   unmappedProducts: string[];
@@ -32,7 +34,7 @@ async function resolveItemProduct(
   tenantId: number,
   unmappedProducts: string[],
   mappingWarnings: string[]
-): Promise<{ recipe_id: number | null; resolved: boolean }> {
+): Promise<{ recipe_id: number | null; resolved: boolean; reason?: 'unmapped' | 'ignored' | 'missing_id' }> {
   // If recipe_id is already provided, use it directly (backward compatibility)
   if (item.recipe_id) {
     return { recipe_id: item.recipe_id, resolved: true };
@@ -49,17 +51,19 @@ async function resolveItemProduct(
     // Product is unmapped or ignored - block this item
     if (result.mapping_status === 'unmapped') {
       unmappedProducts.push(item.external_product_id);
-      mappingWarnings.push(`Produit non mappé: ${item.external_product_id}`);
+      mappingWarnings.push(`Produit non mappé (mis en file de rejeu): ${item.external_product_id}`);
+      return { recipe_id: null, resolved: false, reason: 'unmapped' };
     } else if (result.mapping_status === 'ignored') {
       mappingWarnings.push(`Produit ignoré: ${item.external_product_id}`);
+      return { recipe_id: null, resolved: false, reason: 'ignored' };
     }
 
-    return { recipe_id: null, resolved: false };
+    return { recipe_id: null, resolved: false, reason: 'unmapped' };
   }
 
   // No identifier provided
   mappingWarnings.push('Élément sans product identifier (recipe_id ou external_product_id requis)');
-  return { recipe_id: null, resolved: false };
+  return { recipe_id: null, resolved: false, reason: 'missing_id' };
 }
 
 /**
@@ -86,6 +90,7 @@ export async function syncTickets(
     const deductedStocks: any[] = [];
     const warnings: string[] = [];
     let syncedTicketsCount = 0;
+    let queuedPendingCount = 0;
 
     for (const ticket of tickets) {
       const { external_ticket_id, ticket_date, total_amount, items } = ticket;
@@ -99,24 +104,32 @@ export async function syncTickets(
       );
       if (alreadySynced) continue;
 
-      const ticketId = demoDb.sales_tickets.length + 1;
-      demoDb.sales_tickets.push({
-        id: ticketId, external_ticket_id, department_id: department.id,
-        ticket_date: new Date(ticket_date), total_amount, tenant_id: tid,
-      });
-
       // Resolve items via mapping
       const resolvedItems: any[] = [];
       for (const item of items) {
-        const { recipe_id, resolved } = await resolveItemProduct(item, connectorType, tid, unmappedProducts, warnings);
+        const { recipe_id, resolved, reason } = await resolveItemProduct(item, connectorType, tid, unmappedProducts, warnings);
         if (resolved && recipe_id) {
           resolvedItems.push({ ...item, recipe_id });
+        } else if (reason === 'unmapped' && item.external_product_id) {
+          await queuePendingSalesItem({
+            tenantId: tid,
+            departmentId: department.id,
+            connectorType,
+            externalTicketId: external_ticket_id,
+            ticketDate: ticket_date,
+            externalProductId: item.external_product_id,
+            externalProductName: item.external_product_name,
+            quantity: Number(item.quantity) || 0,
+            unitPrice: Number(item.unit_price) || 0,
+            quantityServed: item.quantity_served !== undefined ? Number(item.quantity_served) : undefined,
+          });
+          queuedPendingCount++;
         }
       }
 
-      // Skip ticket if no items could be resolved
+      // Skip ticket creation if no items could be resolved (all unmapped items are queued for replay)
       if (resolvedItems.length === 0) {
-        warnings.push(`Ticket ${external_ticket_id} ignoré: aucun produit mappé`);
+        warnings.push(`Ticket ${external_ticket_id} mis en attente: aucun produit mappé`);
         eventBus.emit(Events.SYNC_BLOCKED_MISSING_MAPPING, {
           tenantId: tid,
           external_ticket_id,
@@ -124,6 +137,12 @@ export async function syncTickets(
         });
         continue;
       }
+
+      const ticketId = demoDb.sales_tickets.length + 1;
+      demoDb.sales_tickets.push({
+        id: ticketId, external_ticket_id, department_id: department.id,
+        ticket_date: new Date(ticket_date), total_amount, tenant_id: tid,
+      });
 
       for (const item of resolvedItems) {
         demoDb.sales_ticket_items.push({
@@ -156,7 +175,7 @@ export async function syncTickets(
       syncedCount: syncedTicketsCount,
     });
 
-    return { syncedTicketsCount, deductedStocks, warnings, unmappedProducts };
+    return { syncedTicketsCount, queuedPendingCount, deductedStocks, warnings, unmappedProducts };
   }
 
   // PostgreSQL mode
@@ -172,6 +191,7 @@ export async function syncTickets(
     const deductedStocks: any[] = [];
     const warnings: string[] = [];
     let syncedTicketsCount = 0;
+    let queuedPendingCount = 0;
 
     for (const ticket of tickets) {
       const { external_ticket_id, ticket_date, total_amount, items } = ticket;
@@ -185,25 +205,32 @@ export async function syncTickets(
       );
       if (ticketCheck.rows.length > 0) continue;
 
-      const insertTicketRes = await client.query(
-        `INSERT INTO sales_tickets (external_ticket_id, department_id, ticket_date, total_amount, tenant_id)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [external_ticket_id, deptId, ticket_date, total_amount, tid]
-      );
-      const ticketId = insertTicketRes.rows[0].id;
-
       // Resolve items via mapping
       const resolvedItems: any[] = [];
       for (const item of items) {
-        const { recipe_id, resolved } = await resolveItemProduct(item, connectorType, tid, unmappedProducts, warnings);
+        const { recipe_id, resolved, reason } = await resolveItemProduct(item, connectorType, tid, unmappedProducts, warnings);
         if (resolved && recipe_id) {
           resolvedItems.push({ ...item, recipe_id });
+        } else if (reason === 'unmapped' && item.external_product_id) {
+          await queuePendingSalesItem({
+            tenantId: tid,
+            departmentId: deptId,
+            connectorType,
+            externalTicketId: external_ticket_id,
+            ticketDate: ticket_date,
+            externalProductId: item.external_product_id,
+            externalProductName: item.external_product_name,
+            quantity: Number(item.quantity) || 0,
+            unitPrice: Number(item.unit_price) || 0,
+            quantityServed: item.quantity_served !== undefined ? Number(item.quantity_served) : undefined,
+          });
+          queuedPendingCount++;
         }
       }
 
-      // Skip ticket if no items could be resolved
+      // Skip ticket insertion if no items could be resolved (all unmapped items are queued)
       if (resolvedItems.length === 0) {
-        warnings.push(`Ticket ${external_ticket_id} ignoré: aucun produit mappé`);
+        warnings.push(`Ticket ${external_ticket_id} mis en attente: aucun produit mappé`);
         eventBus.emit(Events.SYNC_BLOCKED_MISSING_MAPPING, {
           tenantId: tid,
           external_ticket_id,
@@ -211,6 +238,13 @@ export async function syncTickets(
         });
         continue;
       }
+
+      const insertTicketRes = await client.query(
+        `INSERT INTO sales_tickets (external_ticket_id, department_id, ticket_date, total_amount, tenant_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [external_ticket_id, deptId, ticket_date, total_amount, tid]
+      );
+      const ticketId = insertTicketRes.rows[0].id;
 
       for (const item of resolvedItems) {
         await client.query(
@@ -245,7 +279,7 @@ export async function syncTickets(
       syncedCount: syncedTicketsCount,
     });
 
-    return { syncedTicketsCount, deductedStocks, warnings, unmappedProducts };
+    return { syncedTicketsCount, queuedPendingCount, deductedStocks, warnings, unmappedProducts };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

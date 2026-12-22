@@ -3,6 +3,7 @@ import multer from 'multer';
 import { authMiddleware } from './auth';
 import { tenantContextMiddleware } from '../middleware/tenantContext';
 import { syncTickets, getSalesStats, getSalesHistory } from '../services/sales.service';
+import { getPendingSalesQueue, replayPendingSales } from '../services/pending-sales.service';
 import { CSVConnector, CSVColumnMapping } from '../connectors';
 
 const router = Router();
@@ -35,6 +36,7 @@ router.post('/sync', async (req: Request, res: Response) => {
     res.json({
       status: 'success',
       synced_tickets_count: result.syncedTicketsCount,
+      queued_pending_count: result.queuedPendingCount,
       deducted_stocks: result.deductedStocks,
       warnings: result.warnings,
       unmapped_products: result.unmappedProducts
@@ -90,6 +92,7 @@ router.post('/import-file', salesFileUpload.single('file'), async (req: Request,
       status: 'success',
       parsed_tickets_count: tickets.length,
       synced_tickets_count: result.syncedTicketsCount,
+      queued_pending_count: result.queuedPendingCount,
       deducted_stocks: result.deductedStocks,
       warnings: result.warnings,
       unmapped_products: result.unmappedProducts,
@@ -97,6 +100,40 @@ router.post('/import-file', salesFileUpload.single('file'), async (req: Request,
   } catch (error: any) {
     console.error('Error importing sales file:', error);
     res.status(400).json({ status: 'error', message: error.message || 'Erreur lors de l\'import des ventes' });
+  }
+});
+
+/**
+ * GET /api/v1/sales/pending-queue
+ * List unmapped sales lines waiting in the replay queue
+ */
+router.get('/pending-queue', async (req: Request, res: Response) => {
+  try {
+    const tid = req.tenantId ?? 1;
+    const status = req.query.status ? String(req.query.status) : 'pending';
+    const connectorType = req.query.connector_type ? String(req.query.connector_type) : undefined;
+    const data = await getPendingSalesQueue(tid, { status, connectorType });
+    res.json({ status: 'success', data });
+  } catch (error: any) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+/**
+ * POST /api/v1/sales/replay-pending
+ * Replay pending sales items whose product mappings are now resolved
+ */
+router.post('/replay-pending', async (req: Request, res: Response) => {
+  try {
+    const tid = req.tenantId ?? 1;
+    const { external_product_id, connector_type } = req.body || {};
+    const result = await replayPendingSales(tid, {
+      externalProductId: external_product_id,
+      connectorType: connector_type,
+    });
+    res.json({ status: 'success', data: result });
+  } catch (error: any) {
+    res.status(500).json({ status: 'error', message: error.message });
   }
 });
 
