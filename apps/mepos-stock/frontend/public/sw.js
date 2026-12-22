@@ -1,3 +1,4 @@
+/* global clients */
 self.addEventListener('install', () => {
   self.skipWaiting();
 });

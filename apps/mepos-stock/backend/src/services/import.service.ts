@@ -252,7 +252,7 @@ export async function executeImport(
       // Upsert ingredients
       const ingredientIds: number[] = [];
       for (const ing of row.ingredients) {
-        let existing = (demoDb.ingredients || []).find(
+        const existing = (demoDb.ingredients || []).find(
           (i: any) => i.tenant_id === tenantId && i.name.toLowerCase() === ing.name.toLowerCase()
         );
 

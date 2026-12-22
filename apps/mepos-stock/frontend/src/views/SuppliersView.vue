@@ -288,12 +288,13 @@ function handleRowAction(key, s) {
               <strong style="color: var(--text-primary);">{{ value }}</strong>
             </template>
           </MepsTable>
-          <MepsSkeleton
-            v-if="ingredientsModalLoading"
-            v-for="n in 4"
-            :key="n"
-            style="height: 36px; margin-bottom: 8px; border-radius: var(--radius-sm);"
-          />
+          <template v-if="ingredientsModalLoading">
+            <MepsSkeleton
+              v-for="n in 4"
+              :key="n"
+              style="height: 36px; margin-bottom: 8px; border-radius: var(--radius-sm);"
+            />
+          </template>
           <p v-if="!ingredientsModalLoading && !ingredientsModalList.length" style="color: var(--text-muted); padding: 1rem; text-align: center;">
             Aucun ingrédient lié à ce fournisseur.
           </p>

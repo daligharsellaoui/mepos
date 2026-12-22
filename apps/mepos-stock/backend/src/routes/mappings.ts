@@ -23,7 +23,7 @@ router.use(tenantContextMiddleware);
 /**
  * Require admin or manager role for write operations
  */
-function requireWriteRole(req: Request, res: Response, next: Function) {
+function requireWriteRole(req: Request, res: Response, next: () => void) {
   const user = (req as any).user;
   if (!user || (user.role !== 'admin' && user.role !== 'manager')) {
     return res.status(403).json({ status: 'error', message: 'Accès réservé aux administrateurs et gestionnaires' });

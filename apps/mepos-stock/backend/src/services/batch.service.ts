@@ -99,7 +99,7 @@ export async function getBatchById(id: number, tenantId?: number | null): Promis
   const filter = resolveTenantFilter(tenantId);
 
   if (isDemoMode) {
-    let batch = demoDb.inventory_batches.find((b: any) => b.id === id);
+    const batch = demoDb.inventory_batches.find((b: any) => b.id === id);
     if (!batch) throw new Error('Batch not found');
     if (filter && batch.tenant_id !== filter) throw new Error('Batch not found');
 
@@ -181,7 +181,7 @@ export async function consumeFromBatch(
     );
     const strategy = setting?.value || 'fefo';
 
-    let activeBatches = demoDb.inventory_batches.filter(
+    const activeBatches = demoDb.inventory_batches.filter(
       (b: any) =>
         b.ingredient_id === ingredientId &&
         b.warehouse_id === warehouseId &&

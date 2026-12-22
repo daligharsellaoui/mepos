@@ -19,6 +19,7 @@ import { Request, Response, NextFunction } from 'express';
 
 // Extend Express Request to include tenantId
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       tenantId?: number | null;

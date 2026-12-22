@@ -40,7 +40,7 @@ export interface Agent {
   updated_at: string;
 }
 
-export interface SafeAgent extends Omit<Agent, 'agent_secret_hash'> {}
+export type SafeAgent = Omit<Agent, 'agent_secret_hash'>;
 
 export interface CreateAgentInput {
   name: string;

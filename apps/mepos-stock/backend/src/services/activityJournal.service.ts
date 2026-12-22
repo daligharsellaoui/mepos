@@ -375,7 +375,7 @@ export async function queryJournal(filter: JournalFilter): Promise<JournalSearch
   } = filter;
 
   if (isDemoMode) {
-    let entries = ((demoDb as any).activity_journal || []).filter((e: any) => {
+    const entries = ((demoDb as any).activity_journal || []).filter((e: any) => {
       if (e.tenant_id !== tenantId) return false;
       if (eventTypes && eventTypes.length > 0 && !eventTypes.includes(e.event_type)) return false;
       if (entityType && e.entity_type !== entityType) return false;

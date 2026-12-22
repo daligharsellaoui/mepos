@@ -393,7 +393,7 @@ export async function seedHistoricalLosses() {
         created_at: lossDate.toISOString()
       });
       
-      let stockRow = demoDb.inventory_stocks.find(
+      const stockRow = demoDb.inventory_stocks.find(
         st => st.department_id === deptId && st.ingredient_id === ingId
       );
       if (stockRow) {

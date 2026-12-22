@@ -60,7 +60,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-API-KEY']
 }));
 
-app.use(bodyParser.json({ limit: '10mb' }));
+app.use(bodyParser.json({ limit: '1mb' }));
 
 // Morgan: HTTP request logging
 const logDir = path.join(__dirname, '..', 'logs');
@@ -71,28 +71,27 @@ const accessLogStream = fs.createWriteStream(path.join(logDir, 'access.log'), { 
 app.use(morgan('combined', { stream: accessLogStream }));
 app.use(morgan('dev'));
 
-// Rate limiting disabled for now
-// const globalLimiter = rateLimit({
-//   windowMs: 15 * 60 * 1000, // 15 minutes
-//   max: 500, // 500 requests per window per IP
-//   standardHeaders: true,
-//   legacyHeaders: false,
-//   message: { status: 'error', message: 'Trop de requêtes. Veuillez réessayer plus tard.' }
-// });
-// app.use(globalLimiter);
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 500, // 500 requests per window per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: 'error', message: 'Trop de requêtes. Veuillez réessayer plus tard.' }
+});
+app.use(globalLimiter);
 
 // Stricter rate limit for auth routes
-// const authLimiter = rateLimit({
-//   windowMs: 15 * 60 * 1000,
-//   max: 20, // 20 login attempts per 15 minutes
-//   standardHeaders: true,
-//   legacyHeaders: false,
-//   message: { status: 'error', message: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.' }
-// });
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20, // 20 login attempts per 15 minutes
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: 'error', message: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.' }
+});
 
 // Mount API routes
 // Auth routes: login is public, protected routes use tenantContextMiddleware
-app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/auth', authLimiter, authRouter);
 // All other routes: auth + tenant context middleware
 // authMiddleware extracts user from JWT/API key
 // tenantContextMiddleware extracts tenant_id and injects into req.tenantId
@@ -116,7 +115,7 @@ app.use('/api/v1/push', authMiddleware, tenantContextMiddleware, pushRouter);
 app.use('/api/v1/suppliers', authMiddleware, tenantContextMiddleware, suppliersRouter);
 
 // Import routes (CSV product import)
-app.use('/api/v1/import/products', authMiddleware, tenantContextMiddleware, importRouter);
+app.use('/api/v1/import/products', bodyParser.json({ limit: '10mb' }), authMiddleware, tenantContextMiddleware, importRouter);
 
 // Activity Journal routes
 import journalRouter from './routes/journal';

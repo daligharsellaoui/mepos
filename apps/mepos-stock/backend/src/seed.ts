@@ -561,7 +561,7 @@ function generateCurrentStocks(tdef: TenantDef, movements: any[]): any[] {
       const key = `${dept.id}-${ing.id}`;
       const delta = deltaMap[key] || 0;
       const baseStock = ing.alert_threshold * 8;
-      let qty = Math.max(0, Math.round((baseStock + delta) * 10000) / 10000);
+      const qty = Math.max(0, Math.round((baseStock + delta) * 10000) / 10000);
 
       stocks.push({
         id: stockId,
@@ -848,7 +848,7 @@ function generatePurchases(tdef: TenantDef): any[] {
 // ─── Main Generation ───
 
 export function generateSeedData(): SeedData {
-  let data: SeedData = {
+  const data: SeedData = {
     tenants: [],
     users: [],
     departments: [],

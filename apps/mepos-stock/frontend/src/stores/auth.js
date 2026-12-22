@@ -24,6 +24,8 @@ export const useAuthStore = defineStore('auth', () => {
     if (savedUser && savedToken) {
       user.value = savedUser
       token.value = savedToken
+    } else {
+      clearSession()
     }
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission()

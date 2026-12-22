@@ -423,7 +423,7 @@ export async function deleteDepartment(
 export async function getAllIngredients(tenantId?: number | null): Promise<any[]> {
   const filter = resolveTenantFilter(tenantId);
   if (isDemoMode) {
-    let ingredients = filter
+    const ingredients = filter
       ? demoDb.ingredients.filter((i: any) => i.tenant_id === filter)
       : demoDb.ingredients;
     return ingredients.map((i: any) => {
@@ -1206,7 +1206,7 @@ export async function adjustStock(data: {
       }
     }
 
-    let stockRes = await client.query(
+    const stockRes = await client.query(
       'SELECT quantity FROM inventory_stocks WHERE department_id = $1 AND ingredient_id = $2 AND tenant_id = $3 FOR UPDATE',
       [effectiveDeptId, ingId, tid]
     );
