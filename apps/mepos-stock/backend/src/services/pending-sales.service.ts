@@ -256,17 +256,22 @@ export async function replayPendingSales(
       }
 
       if (mapping.mapping_status === 'mapped' && mapping.mepos_product_id) {
-        const groupKey = `${item.department_id}::${item.external_ticket_id}`;
+        const targetDeptId = mapping.department_id || item.department_id;
+        const groupKey = `${targetDeptId}::${item.external_ticket_id}`;
         if (!mappedGroups.has(groupKey)) {
           mappedGroups.set(groupKey, {
-            departmentId: item.department_id,
+            departmentId: targetDeptId,
             externalTicketId: item.external_ticket_id,
             ticketDate: item.ticket_date,
             connectorType: item.connector_type,
             items: [],
           });
         }
-        mappedGroups.get(groupKey)!.items.push({ pendingItem: item, recipeId: mapping.mepos_product_id });
+        mappedGroups.get(groupKey)!.items.push({
+          pendingItem: item,
+          recipeId: mapping.mepos_product_id,
+          dosageMultiplier: Number(mapping.dosage_multiplier) > 0 ? Number(mapping.dosage_multiplier) : 1,
+        });
       }
     }
 
@@ -302,7 +307,7 @@ export async function replayPendingSales(
         ticket.total_amount = Number(ticket.total_amount || 0) + groupAmount;
       }
 
-      const deductionItems = group.items.map(({ pendingItem, recipeId }) => {
+      const deductionItems = group.items.map(({ pendingItem, recipeId, dosageMultiplier }) => {
         demoDb.sales_ticket_items.push({
           id: demoDb.sales_ticket_items.length + 1,
           sales_ticket_id: ticket.id,
@@ -314,6 +319,7 @@ export async function replayPendingSales(
           recipe_id: recipeId,
           quantity: pendingItem.quantity,
           unit_price: pendingItem.unit_price,
+          dosage_multiplier: dosageMultiplier,
           ...(pendingItem.quantity_served !== null && pendingItem.quantity_served !== undefined
             ? { quantity_served: pendingItem.quantity_served }
             : {}),
@@ -377,7 +383,7 @@ export async function replayPendingSales(
 
     for (const item of pendingRes.rows) {
       const mapRes = await client.query(
-        `SELECT id, mepos_product_id, mapping_status
+        `SELECT id, mepos_product_id, mapping_status, COALESCE(dosage_multiplier, 1.0) as dosage_multiplier, department_id
          FROM product_mappings
          WHERE tenant_id = $1 AND connector_type = $2 AND external_product_id = $3`,
         [tenantId, item.connector_type, item.external_product_id]
@@ -395,16 +401,21 @@ export async function replayPendingSales(
       }
 
       if (mapping.mapping_status === 'mapped' && mapping.mepos_product_id) {
-        const groupKey = `${item.department_id}::${item.external_ticket_id}`;
+        const targetDeptId = mapping.department_id || item.department_id;
+        const groupKey = `${targetDeptId}::${item.external_ticket_id}`;
         if (!mappedGroups.has(groupKey)) {
           mappedGroups.set(groupKey, {
-            departmentId: item.department_id,
+            departmentId: targetDeptId,
             externalTicketId: item.external_ticket_id,
             ticketDate: item.ticket_date,
             items: [],
           });
         }
-        mappedGroups.get(groupKey)!.items.push({ pendingItem: item, recipeId: mapping.mepos_product_id });
+        mappedGroups.get(groupKey)!.items.push({
+          pendingItem: item,
+          recipeId: mapping.mepos_product_id,
+          dosageMultiplier: parseFloat(mapping.dosage_multiplier) || 1,
+        });
       }
     }
 
@@ -443,7 +454,7 @@ export async function replayPendingSales(
       }
 
       const deductionItems = [];
-      for (const { pendingItem, recipeId } of group.items) {
+      for (const { pendingItem, recipeId, dosageMultiplier } of group.items) {
         await client.query(
           `INSERT INTO sales_ticket_items (sales_ticket_id, tenant_id, recipe_id, quantity, unit_price)
            VALUES ($1, $2, $3, $4, $5)`,
@@ -453,6 +464,7 @@ export async function replayPendingSales(
           recipe_id: recipeId,
           quantity: pendingItem.quantity,
           unit_price: pendingItem.unit_price,
+          dosage_multiplier: dosageMultiplier,
           ...(pendingItem.quantity_served !== null && pendingItem.quantity_served !== undefined
             ? { quantity_served: pendingItem.quantity_served }
             : {}),

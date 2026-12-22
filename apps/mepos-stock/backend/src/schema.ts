@@ -257,8 +257,28 @@ CREATE TABLE IF NOT EXISTS recipe_ingredients (
     recipe_id INT REFERENCES recipes(id) ON DELETE CASCADE,
     ingredient_id INT REFERENCES ingredients(id) ON DELETE CASCADE,
     quantity_needed DECIMAL(12, 4) NOT NULL,
+    input_quantity DECIMAL(12, 4),
+    input_unit VARCHAR(20),
+    yield_factor DECIMAL(6, 4) NOT NULL DEFAULT 1.0000,
     UNIQUE(tenant_id, recipe_id, ingredient_id)
 );
+
+ALTER TABLE recipe_ingredients ADD COLUMN IF NOT EXISTS input_quantity DECIMAL(12, 4);
+ALTER TABLE recipe_ingredients ADD COLUMN IF NOT EXISTS input_unit VARCHAR(20);
+ALTER TABLE recipe_ingredients ADD COLUMN IF NOT EXISTS yield_factor DECIMAL(6, 4) NOT NULL DEFAULT 1.0000;
+
+CREATE TABLE IF NOT EXISTS recipe_sub_recipes (
+    id SERIAL PRIMARY KEY,
+    tenant_id INT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    parent_recipe_id INT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    child_recipe_id INT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    quantity_needed DECIMAL(12, 4) NOT NULL DEFAULT 1.0000,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CHECK (parent_recipe_id <> child_recipe_id),
+    UNIQUE(tenant_id, parent_recipe_id, child_recipe_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_recipe_sub_recipes_parent ON recipe_sub_recipes(tenant_id, parent_recipe_id);
 
 -- 7. Sales Tickets (Tenant-scoped)
 CREATE TABLE IF NOT EXISTS sales_tickets (
@@ -504,10 +524,15 @@ CREATE TABLE IF NOT EXISTS product_mappings (
     mepos_product_id INT REFERENCES recipes(id) ON DELETE SET NULL,
     mapping_status VARCHAR(20) DEFAULT 'unmapped',
     confidence DECIMAL(5,2) DEFAULT 0,
+    dosage_multiplier DECIMAL(8, 4) NOT NULL DEFAULT 1.0000,
+    department_id INT REFERENCES departments(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(tenant_id, connector_type, external_product_id)
 );
+
+ALTER TABLE product_mappings ADD COLUMN IF NOT EXISTS dosage_multiplier DECIMAL(8, 4) NOT NULL DEFAULT 1.0000;
+ALTER TABLE product_mappings ADD COLUMN IF NOT EXISTS department_id INT REFERENCES departments(id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_product_mappings_tenant ON product_mappings(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_product_mappings_connector ON product_mappings(tenant_id, connector_type);

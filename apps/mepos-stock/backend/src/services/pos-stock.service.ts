@@ -3,6 +3,7 @@ import { query, isDemoMode, demoDb, getClient } from '../database';
 import {
   getEffectiveDepartmentId,
   processSaleDeduction,
+  expandRecipeIngredients,
   ensureStockRow,
   updateStockQuantity,
   logMovement,
@@ -220,9 +221,7 @@ export async function restoreStockForPosOrder(
       if (!deptId) continue;
 
       const stockDeptId = await getEffectiveDepartmentId(deptId, tenantId);
-      const recipeIngs = (demoDb.recipe_ingredients || []).filter(
-        (ri: any) => ri.recipe_id === menuItem.recipe_id
-      );
+      const recipeIngs = await expandRecipeIngredients(null, menuItem.recipe_id, tenantId);
 
       for (const ri of recipeIngs) {
         const restoreQty = new Decimal(oi.quantity).times(ri.quantity_needed);
@@ -286,12 +285,9 @@ export async function restoreStockForPosOrder(
       if (!deptId) continue;
 
       const stockDeptId = await getEffectiveDepartmentId(deptId, tenantId);
-      const ingRes = await client.query(
-        `SELECT ingredient_id, quantity_needed FROM recipe_ingredients WHERE recipe_id = $1 AND tenant_id = $2`,
-        [row.recipe_id, tenantId]
-      );
+      const expanded = await expandRecipeIngredients(client, row.recipe_id, tenantId);
 
-      for (const ri of ingRes.rows) {
+      for (const ri of expanded) {
         const restoreQty = new Decimal(row.quantity).times(ri.quantity_needed);
         await ensureStockRow(client, stockDeptId, ri.ingredient_id, tenantId);
         await updateStockQuantity(client, stockDeptId, ri.ingredient_id, restoreQty, tenantId);
@@ -347,7 +343,7 @@ export async function getMenuAvailability(tenantId: number, fallbackDepartmentId
 
       const deptId = item.department_id || fallbackDepartmentId || defaultDept?.id;
       const stockDeptId = deptId ? await getEffectiveDepartmentId(deptId, tenantId) : undefined;
-      const recipeIngs = (demoDb.recipe_ingredients || []).filter((ri: any) => ri.recipe_id === item.recipe_id);
+      const recipeIngs = await expandRecipeIngredients(null, item.recipe_id, tenantId);
 
       if (recipeIngs.length === 0 || !stockDeptId) {
         results.push({ menu_item_id: item.id, name: item.name, recipe_id: item.recipe_id, department_id: deptId || null, available: true, max_servings: null });
@@ -358,7 +354,7 @@ export async function getMenuAvailability(tenantId: number, fallbackDepartmentId
       const missingIngredients: string[] = [];
 
       for (const ri of recipeIngs) {
-        const needed = Number(ri.quantity_needed) || 0;
+        const needed = ri.quantity_needed.toNumber();
         if (needed <= 0) continue;
         const stockRow = (demoDb.inventory_stocks || []).find(
           (s: any) => s.department_id === stockDeptId && s.ingredient_id === ri.ingredient_id

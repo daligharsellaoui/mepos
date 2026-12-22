@@ -28,6 +28,7 @@ export const demoDb: {
   inventory_stocks: any[];
   recipes: any[];
   recipe_ingredients: any[];
+  recipe_sub_recipes: any[];
   sales_tickets: any[];
   sales_ticket_items: any[];
   stock_movements: any[];
@@ -73,6 +74,7 @@ export const demoDb: {
   inventory_stocks: seedData.inventory_stocks,
   recipes: seedData.recipes,
   recipe_ingredients: seedData.recipe_ingredients,
+  recipe_sub_recipes: [],
   sales_tickets: seedData.sales_tickets,
   sales_ticket_items: seedData.sales_ticket_items,
   stock_movements: seedData.stock_movements,

@@ -34,16 +34,15 @@
 
 *Objectif : refléter au gramme/centilitre près ce qui est servi au client.*
 
-- [ ] **2.1 Unités culinaires & conversions automatiques**
-  - Permettre le stockage en unité d'achat (`bouteille 1L`, `sac 1kg`, `carton`) et la saisie en fiche technique en `g`, `kg`, `ml`, `cl`, `L`, `pcs` avec conversion exacte via `decimal.js`.
+- [x] **2.1 Unités culinaires & conversions automatiques**
+  - [x] Helper `unit-converter.ts` (`g`/`kg`/`mg`, `ml`/`cl`/`dl`/`L`, `pcs`) intégré à `saveRecipeIngredients` avec conversion exacte via `decimal.js` et conservation de `input_quantity` / `input_unit`.
 
-- [ ] **2.2 Variantes, Modificateurs & Sous-recettes**
-  - Gérer les variantes/tailles (ex. *Café simple 7g / Double 14g*, *Dose 4cl / 6cl*, *Chicha normale / spéciale*) et les modificateurs POS (`+ supplément`, `sans alcool`, `+ shot`).
-  - Supporter les **sous-recettes** (préparations maison fabriquées en lot et consommées par plusieurs articles).
-  - Ajouter un facteur de perte/rendement (`yield_factor`) par ingrédient dans les fiches techniques (épluchage, cuisson, évaporation).
+- [x] **2.2 Facteur de perte (`yield_factor`) & Sous-recettes**
+  - [x] Supporter les **sous-recettes** (`recipe_sub_recipes`, `POST /api/v1/recipes/:id/sub-recipes`) avec détection de cycles et expansion récursive dans `expandRecipeIngredients`.
+  - [x] Ajouter le facteur de perte/rendement (`yield_factor`) par ingrédient dans les fiches techniques (épluchage, cuisson, évaporation).
 
-- [ ] **2.3 Profils de mapping externes avec multiplicateurs**
-  - Permettre à un mapping externe (`product_mappings`) de pointer vers une recette + un facteur de dosage (ex. `1.5x`) et un département cible (Bar, Cuisine, Lounge).
+- [x] **2.3 Profils de mapping externes avec multiplicateurs**
+  - [x] Ajouter `dosage_multiplier` et `department_id` sur `product_mappings` (`migration 012`), pris en compte lors de `syncTickets` et `replayPendingSales`.
 
 ---
 

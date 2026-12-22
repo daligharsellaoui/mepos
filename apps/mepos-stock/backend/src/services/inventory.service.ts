@@ -2,6 +2,7 @@ import { Decimal } from 'decimal.js';
 import { query, isDemoMode, demoDb, getClient } from '../database';
 import { getEffectiveDepartmentId, getStockWarning } from './stock.service';
 import { eventBus, Events } from './event.service';
+import { convertQuantity } from '../utils/unit-converter';
 
 // ======================================================
 // INVENTORY SERVICE
@@ -760,10 +761,23 @@ export async function getAllRecipes(tenantId?: number | null, ingredientId?: num
             ingredient_id: ri.ingredient_id,
             name: ing ? ing.name : 'Unknown',
             quantity_needed: ri.quantity_needed,
+            input_quantity: ri.input_quantity ?? ri.quantity_needed,
+            input_unit: ri.input_unit || (ing ? ing.unit : ''),
+            yield_factor: ri.yield_factor ?? 1,
             unit: ing ? ing.unit : '',
           };
         });
-      return { ...r, ingredients };
+      const sub_recipes = (demoDb.recipe_sub_recipes || [])
+        .filter((sr: any) => sr.parent_recipe_id === r.id)
+        .map((sr: any) => {
+          const child = demoDb.recipes.find((cr: any) => cr.id === sr.child_recipe_id);
+          return {
+            child_recipe_id: sr.child_recipe_id,
+            name: child ? child.name : 'Unknown',
+            quantity_needed: sr.quantity_needed,
+          };
+        });
+      return { ...r, ingredients, sub_recipes };
     });
   }
 
@@ -773,7 +787,11 @@ export async function getAllRecipes(tenantId?: number | null, ingredientId?: num
              json_agg(
                json_build_object(
                  'ingredient_id', ri.ingredient_id, 'name', i.name,
-                 'quantity_needed', ri.quantity_needed, 'unit', i.unit
+                 'quantity_needed', ri.quantity_needed,
+                 'input_quantity', COALESCE(ri.input_quantity, ri.quantity_needed),
+                 'input_unit', COALESCE(ri.input_unit, i.unit),
+                 'yield_factor', COALESCE(ri.yield_factor, 1.0),
+                 'unit', i.unit
                )
              ) FILTER (WHERE ri.id IS NOT NULL), '[]'
            ) as ingredients
@@ -936,7 +954,7 @@ export async function deleteRecipe(id: number, tenantId?: number | null): Promis
 
 export async function saveRecipeIngredients(
   recipeId: number,
-  ingredients: Array<{ ingredient_id: number; quantity_needed: number }>,
+  ingredients: Array<{ ingredient_id: number; quantity_needed: number; unit?: string; yield_factor?: number }>,
   tenantId?: number | null
 ): Promise<void> {
   if (!ingredients || !Array.isArray(ingredients)) {
@@ -945,23 +963,70 @@ export async function saveRecipeIngredients(
 
   const tid = tenantId ?? 1;
 
+  // Validate & convert units against each ingredient's stock unit
+  const normalizedItems: Array<{
+    ingredient_id: number;
+    quantity_needed: number;
+    input_quantity: number;
+    input_unit: string;
+    yield_factor: number;
+  }> = [];
+
+  for (const item of ingredients) {
+    const ingId = parseInt(item.ingredient_id as any, 10);
+    const inputQty = parseFloat(item.quantity_needed as any);
+    if (!ingId || Number.isNaN(inputQty) || inputQty < 0) {
+      throw new Error('Quantité ou ingrédient invalide');
+    }
+
+    const yieldFactor = item.yield_factor !== undefined ? parseFloat(item.yield_factor as any) : 1;
+    if (Number.isNaN(yieldFactor) || yieldFactor <= 0 || yieldFactor > 1) {
+      throw new Error('Le facteur de rendement (yield_factor) doit être compris entre 0 (exclu) et 1');
+    }
+
+    let stockUnit = '';
+    if (isDemoMode) {
+      const ing = demoDb.ingredients.find((i: any) => i.id === ingId && i.tenant_id === tid);
+      stockUnit = ing?.unit || '';
+    } else {
+      const ingRes = await query('SELECT unit FROM ingredients WHERE id = $1 AND tenant_id = $2', [ingId, tid]);
+      stockUnit = ingRes.rows[0]?.unit || '';
+    }
+
+    const inputUnit = item.unit || stockUnit;
+    const convertedQty = item.unit && stockUnit
+      ? convertQuantity(inputQty, item.unit, stockUnit).toNumber()
+      : inputQty;
+
+    normalizedItems.push({
+      ingredient_id: ingId,
+      quantity_needed: convertedQty,
+      input_quantity: inputQty,
+      input_unit: inputUnit,
+      yield_factor: yieldFactor,
+    });
+  }
+
   if (isDemoMode) {
     demoDb.recipe_ingredients = demoDb.recipe_ingredients.filter(
       (ri: any) => ri.recipe_id !== recipeId
     );
-    ingredients.forEach((item) => {
+    normalizedItems.forEach((item) => {
       demoDb.recipe_ingredients.push({
         id: demoDb.recipe_ingredients.length + 1,
         recipe_id: recipeId,
-        ingredient_id: parseInt(item.ingredient_id as any, 10),
-        quantity_needed: parseFloat(item.quantity_needed as any),
+        ingredient_id: item.ingredient_id,
+        quantity_needed: item.quantity_needed,
+        input_quantity: item.input_quantity,
+        input_unit: item.input_unit,
+        yield_factor: item.yield_factor,
         tenant_id: tid,
       });
     });
     eventBus.emit(Events.PRODUCT_RECIPE_MODIFIED, {
       tenantId: tid,
       recipeId,
-      ingredientCount: ingredients.length,
+      ingredientCount: normalizedItems.length,
     });
     eventBus.emit(Events.DATA_RECIPE_UPDATED, {
       tenantId: tid, recipeId, action: 'ingredients_updated',
@@ -975,20 +1040,101 @@ export async function saveRecipeIngredients(
   }
 
   await query('DELETE FROM recipe_ingredients WHERE recipe_id = $1 AND tenant_id = $2', [recipeId, tid]);
-  for (const item of ingredients) {
+  for (const item of normalizedItems) {
     await query(
-      `INSERT INTO recipe_ingredients (recipe_id, ingredient_id, quantity_needed, tenant_id) VALUES ($1, $2, $3, $4)`,
-      [recipeId, item.ingredient_id, item.quantity_needed, tid]
+      `INSERT INTO recipe_ingredients (recipe_id, ingredient_id, quantity_needed, input_quantity, input_unit, yield_factor, tenant_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [recipeId, item.ingredient_id, item.quantity_needed, item.input_quantity, item.input_unit, item.yield_factor, tid]
     );
   }
   eventBus.emit(Events.PRODUCT_RECIPE_MODIFIED, {
     tenantId: tid,
     recipeId,
-    ingredientCount: ingredients.length,
+    ingredientCount: normalizedItems.length,
   });
   eventBus.emit(Events.DATA_RECIPE_UPDATED, {
     tenantId: tid, recipeId, action: 'ingredients_updated',
   });
+}
+
+async function hasSubRecipeCycle(
+  parentRecipeId: number,
+  targetChildId: number,
+  tenantId: number,
+  visited: Set<number> = new Set()
+): Promise<boolean> {
+  if (targetChildId === parentRecipeId) return true;
+  if (visited.has(targetChildId)) return false;
+  visited.add(targetChildId);
+
+  let children: number[] = [];
+  if (isDemoMode) {
+    children = (demoDb.recipe_sub_recipes || [])
+      .filter((sr: any) => sr.parent_recipe_id === targetChildId && sr.tenant_id === tenantId)
+      .map((sr: any) => sr.child_recipe_id);
+  } else {
+    const res = await query(
+      'SELECT child_recipe_id FROM recipe_sub_recipes WHERE parent_recipe_id = $1 AND tenant_id = $2',
+      [targetChildId, tenantId]
+    );
+    children = res.rows.map((r: any) => r.child_recipe_id);
+  }
+
+  for (const childId of children) {
+    if (await hasSubRecipeCycle(parentRecipeId, childId, tenantId, visited)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function saveRecipeSubRecipes(
+  recipeId: number,
+  subRecipes: Array<{ child_recipe_id: number; quantity_needed: number }>,
+  tenantId?: number | null
+): Promise<void> {
+  if (!subRecipes || !Array.isArray(subRecipes)) {
+    throw new Error('Missing sub_recipes array');
+  }
+  const tid = tenantId ?? 1;
+
+  for (const sr of subRecipes) {
+    const childId = parseInt(sr.child_recipe_id as any, 10);
+    const qty = parseFloat(sr.quantity_needed as any);
+    if (!childId || Number.isNaN(qty) || qty <= 0) {
+      throw new Error('Sous-recette ou quantité invalide');
+    }
+    if (await hasSubRecipeCycle(recipeId, childId, tid)) {
+      throw new Error('Référence circulaire détectée dans les sous-recettes');
+    }
+  }
+
+  if (isDemoMode) {
+    demoDb.recipe_sub_recipes = (demoDb.recipe_sub_recipes || []).filter(
+      (sr: any) => !(sr.parent_recipe_id === recipeId && sr.tenant_id === tid)
+    );
+    for (const sr of subRecipes) {
+      demoDb.recipe_sub_recipes.push({
+        id: demoDb.recipe_sub_recipes.length + 1,
+        tenant_id: tid,
+        parent_recipe_id: recipeId,
+        child_recipe_id: parseInt(sr.child_recipe_id as any, 10),
+        quantity_needed: parseFloat(sr.quantity_needed as any),
+      });
+    }
+    eventBus.emit(Events.DATA_RECIPE_UPDATED, { tenantId: tid, recipeId, action: 'sub_recipes_updated' });
+    return;
+  }
+
+  await query('DELETE FROM recipe_sub_recipes WHERE parent_recipe_id = $1 AND tenant_id = $2', [recipeId, tid]);
+  for (const sr of subRecipes) {
+    await query(
+      `INSERT INTO recipe_sub_recipes (tenant_id, parent_recipe_id, child_recipe_id, quantity_needed)
+       VALUES ($1, $2, $3, $4)`,
+      [tid, recipeId, sr.child_recipe_id, sr.quantity_needed]
+    );
+  }
+  eventBus.emit(Events.DATA_RECIPE_UPDATED, { tenantId: tid, recipeId, action: 'sub_recipes_updated' });
 }
 
 // ──────────────────────────────────────────────

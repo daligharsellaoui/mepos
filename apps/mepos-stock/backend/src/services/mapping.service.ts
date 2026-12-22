@@ -151,6 +151,8 @@ export async function createMapping(
     mepos_product_id?: number;
     mapping_status?: string;
     confidence?: number;
+    dosage_multiplier?: number;
+    department_id?: number | null;
   }
 ): Promise<any> {
   const {
@@ -160,7 +162,9 @@ export async function createMapping(
     external_product_name,
     mepos_product_id,
     mapping_status = 'unmapped',
-    confidence = 0
+    confidence = 0,
+    dosage_multiplier = 1,
+    department_id = null,
   } = data;
 
   if (isDemoMode) {
@@ -185,6 +189,8 @@ export async function createMapping(
       mepos_product_id: mepos_product_id || null,
       mapping_status,
       confidence,
+      dosage_multiplier: Number(dosage_multiplier) > 0 ? Number(dosage_multiplier) : 1,
+      department_id: department_id ?? null,
       created_at: new Date(),
       updated_at: new Date()
     };
@@ -207,10 +213,14 @@ export async function createMapping(
   }
 
   const result = await query(
-    `INSERT INTO product_mappings (tenant_id, connector_type, external_product_id, external_product_code, external_product_name, mepos_product_id, mapping_status, confidence)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO product_mappings (tenant_id, connector_type, external_product_id, external_product_code, external_product_name, mepos_product_id, mapping_status, confidence, dosage_multiplier, department_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING *`,
-    [tenantId, connector_type, external_product_id, external_product_code || null, external_product_name || null, mepos_product_id || null, mapping_status, confidence]
+    [
+      tenantId, connector_type, external_product_id, external_product_code || null,
+      external_product_name || null, mepos_product_id || null, mapping_status, confidence,
+      Number(dosage_multiplier) > 0 ? Number(dosage_multiplier) : 1, department_id ?? null,
+    ]
   );
 
   const mapping = result.rows[0];
@@ -238,9 +248,11 @@ export async function updateMapping(
     mepos_product_id?: number;
     mapping_status?: string;
     confidence?: number;
+    dosage_multiplier?: number;
+    department_id?: number | null;
   }
 ): Promise<any | null> {
-  const { mepos_product_id, mapping_status, confidence } = data;
+  const { mepos_product_id, mapping_status, confidence, dosage_multiplier, department_id } = data;
 
   if (isDemoMode) {
     const mapping = ((demoDb as any).product_mappings || []).find(
@@ -251,6 +263,8 @@ export async function updateMapping(
     if (mepos_product_id !== undefined) mapping.mepos_product_id = mepos_product_id;
     if (mapping_status !== undefined) mapping.mapping_status = mapping_status;
     if (confidence !== undefined) mapping.confidence = confidence;
+    if (dosage_multiplier !== undefined) mapping.dosage_multiplier = Number(dosage_multiplier) > 0 ? Number(dosage_multiplier) : 1;
+    if (department_id !== undefined) mapping.department_id = department_id;
     mapping.updated_at = new Date();
 
     eventBus.emit(Events.MAPPING_UPDATED, { tenantId, mapping });
@@ -282,6 +296,14 @@ export async function updateMapping(
   if (confidence !== undefined) {
     fields.push(`confidence = $${paramIdx++}`);
     params.push(confidence);
+  }
+  if (dosage_multiplier !== undefined) {
+    fields.push(`dosage_multiplier = $${paramIdx++}`);
+    params.push(Number(dosage_multiplier) > 0 ? Number(dosage_multiplier) : 1);
+  }
+  if (department_id !== undefined) {
+    fields.push(`department_id = $${paramIdx++}`);
+    params.push(department_id);
   }
 
   if (fields.length === 0) return null;
@@ -592,7 +614,13 @@ export async function resolveExternalProductId(
   tenantId: number,
   connectorType: string,
   externalProductId: string
-): Promise<{ mepos_product_id: number | null; mapping_status: string; mapping_id: number | null }> {
+): Promise<{
+  mepos_product_id: number | null;
+  mapping_status: string;
+  mapping_id: number | null;
+  dosage_multiplier: number;
+  department_id: number | null;
+}> {
   if (isDemoMode) {
     const mapping = ((demoDb as any).product_mappings || []).find(
       (m: any) =>
@@ -602,32 +630,48 @@ export async function resolveExternalProductId(
     );
 
     if (!mapping) {
-      return { mepos_product_id: null, mapping_status: 'unmapped', mapping_id: null };
+      return {
+        mepos_product_id: null,
+        mapping_status: 'unmapped',
+        mapping_id: null,
+        dosage_multiplier: 1,
+        department_id: null,
+      };
     }
 
     return {
       mepos_product_id: mapping.mapping_status === 'mapped' ? mapping.mepos_product_id : null,
       mapping_status: mapping.mapping_status,
-      mapping_id: mapping.id
+      mapping_id: mapping.id,
+      dosage_multiplier: Number(mapping.dosage_multiplier) > 0 ? Number(mapping.dosage_multiplier) : 1,
+      department_id: mapping.department_id ?? null,
     };
   }
 
   const result = await query(
-    `SELECT id, mepos_product_id, mapping_status
+    `SELECT id, mepos_product_id, mapping_status, COALESCE(dosage_multiplier, 1.0) as dosage_multiplier, department_id
      FROM product_mappings
      WHERE tenant_id = $1 AND connector_type = $2 AND external_product_id = $3`,
     [tenantId, connectorType, externalProductId]
   );
 
   if (result.rows.length === 0) {
-    return { mepos_product_id: null, mapping_status: 'unmapped', mapping_id: null };
+    return {
+      mepos_product_id: null,
+      mapping_status: 'unmapped',
+      mapping_id: null,
+      dosage_multiplier: 1,
+      department_id: null,
+    };
   }
 
   const mapping = result.rows[0];
   return {
     mepos_product_id: mapping.mapping_status === 'mapped' ? mapping.mepos_product_id : null,
     mapping_status: mapping.mapping_status,
-    mapping_id: mapping.id
+    mapping_id: mapping.id,
+    dosage_multiplier: parseFloat(mapping.dosage_multiplier) || 1,
+    department_id: mapping.department_id ?? null,
   };
 }
 

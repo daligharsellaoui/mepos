@@ -83,6 +83,18 @@
 
 ---
 
+## 5. Dosages, Grammages, Conversions & Sous-recettes (Phase 2)
+
+### 5.1 Erreurs de saisie d'unités et absence de facteur de perte / sous-recettes
+- **Problème (X) :** Les fiches techniques (`recipe_ingredients`) imposaient de saisir `quantity_needed` dans l'unité de stockage brute (ex. `0.007 kg` au lieu de `7 g`), ne tenaient pas compte des pertes de préparation (`yield_factor`), ne permettaient pas d'imbriquer des préparations maison (sous-recettes), et les mappings POS externes ne pouvaient pas appliquer de multiplicateur de dosage (ex. Café Double `2x` sur une recette Espresso).
+- **Solution (Y) :**
+  - Création de `apps/mepos-stock/backend/src/utils/unit-converter.ts` (`g`/`kg`/`mg`, `ml`/`cl`/`dl`/`L`, `pcs`) via `decimal.js`, intégré dans `saveRecipeIngredients` (`inventory.service.ts`) avec stockage de `input_quantity`, `input_unit` et `yield_factor`.
+  - Création de la table `recipe_sub_recipes` (`schema.ts`, migration `012_dosage_units_and_multipliers.sql` + rollback) et de l'endpoint `POST /api/v1/recipes/:id/sub-recipes` avec détection de cycles.
+  - Ajout de `expandRecipeIngredients` dans `stock.service.ts` (expansion récursive des sous-recettes + prise en compte du `yield_factor`) utilisé par `processSaleDeduction` et `pos-stock.service.ts`.
+  - Ajout de `dosage_multiplier` et `department_id` sur `product_mappings` (supportés par `mapping.service.ts`, `sales.service.ts` et `pending-sales.service.ts`), vérifiés par `dosage-units-subrecipes.test.ts`.
+
+---
+
 ## 5. Documentation & Feuille de route
 - **Problème (X) :** La documentation ne reflétait plus l'état v4.1.0 ni les deux modes d'intégration POS (`mepos-caisse` natif vs caisse tierce fermée).
 - **Solution (Y) :** Mise à jour de `architecture.md` et `FEATURES_v4.md`, création de `apps/mepos-stock/PLAN_AMELIORATIONS_TEMP.md` et de ce rapport `RAPPORTS_DES_CHANGEMENTS.md`.

@@ -135,7 +135,9 @@ router.post('/', requireWriteRole, async (req: Request, res: Response) => {
       external_product_name,
       mepos_product_id,
       mapping_status,
-      confidence
+      confidence,
+      dosage_multiplier,
+      department_id,
     } = req.body;
 
     if (!connector_type || !external_product_id) {
@@ -149,7 +151,9 @@ router.post('/', requireWriteRole, async (req: Request, res: Response) => {
       external_product_name,
       mepos_product_id,
       mapping_status,
-      confidence
+      confidence,
+      dosage_multiplier,
+      department_id,
     });
 
     res.json({ status: 'success', data: mapping });
@@ -226,7 +230,7 @@ router.put('/:id', requireWriteRole, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id, 10);
     const tenantId = (req as any).tenantId;
-    const { mepos_product_id, mapping_status, confidence } = req.body;
+    const { mepos_product_id, mapping_status, confidence, dosage_multiplier, department_id } = req.body;
 
     if (isNaN(id)) {
       return res.status(400).json({ status: 'error', message: 'ID invalide' });
@@ -235,7 +239,9 @@ router.put('/:id', requireWriteRole, async (req: Request, res: Response) => {
     const mapping = await updateMapping(id, tenantId, {
       mepos_product_id,
       mapping_status,
-      confidence
+      confidence,
+      dosage_multiplier,
+      department_id,
     });
 
     if (!mapping) {

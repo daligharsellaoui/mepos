@@ -295,7 +295,70 @@ export async function getStockWarning(
 }
 
 /**
- * Perform a stock deduction for sale (handles theoretical vs served logic).
+ * Recursively expand a recipe's ingredients including yield_factor and nested sub-recipes.
+ * Guards against cycles using a visited set.
+ */
+export async function expandRecipeIngredients(
+  clientOrDb: any,
+  recipeId: number,
+  tenantId: number,
+  multiplier: Decimal = new Decimal(1),
+  visited: Set<number> = new Set()
+): Promise<Array<{ ingredient_id: number; quantity_needed: Decimal }>> {
+  if (visited.has(recipeId)) return [];
+  const nextVisited = new Set(visited);
+  nextVisited.add(recipeId);
+
+  const aggregated = new Map<number, Decimal>();
+  const addQty = (ingId: number, qty: Decimal) => {
+    const prev = aggregated.get(ingId) || new Decimal(0);
+    aggregated.set(ingId, prev.plus(qty));
+  };
+
+  let directIngs: any[] = [];
+  let subRecipes: any[] = [];
+
+  if (isDemoMode) {
+    directIngs = demoDb.recipe_ingredients.filter((ri: any) => ri.recipe_id === recipeId);
+    subRecipes = (demoDb.recipe_sub_recipes || []).filter((sr: any) => sr.parent_recipe_id === recipeId);
+  } else {
+    const db = typeof clientOrDb === 'function' ? clientOrDb : (clientOrDb ? clientOrDb.query.bind(clientOrDb) : query);
+    const ingRes = await db(
+      'SELECT ingredient_id, quantity_needed, COALESCE(yield_factor, 1.0) as yield_factor FROM recipe_ingredients WHERE recipe_id = $1 AND tenant_id = $2',
+      [recipeId, tenantId]
+    );
+    directIngs = ingRes.rows;
+
+    const subRes = await db(
+      'SELECT child_recipe_id, quantity_needed FROM recipe_sub_recipes WHERE parent_recipe_id = $1 AND tenant_id = $2',
+      [recipeId, tenantId]
+    );
+    subRecipes = subRes.rows;
+  }
+
+  for (const ri of directIngs) {
+    const yieldFactor = new Decimal(ri.yield_factor || 1);
+    const effectiveYield = yieldFactor.greaterThan(0) ? yieldFactor : new Decimal(1);
+    const qty = new Decimal(ri.quantity_needed).dividedBy(effectiveYield).times(multiplier);
+    addQty(ri.ingredient_id, qty);
+  }
+
+  for (const sr of subRecipes) {
+    const childMultiplier = multiplier.times(new Decimal(sr.quantity_needed || 1));
+    const nested = await expandRecipeIngredients(clientOrDb, sr.child_recipe_id, tenantId, childMultiplier, nextVisited);
+    for (const entry of nested) {
+      addQty(entry.ingredient_id, entry.quantity_needed);
+    }
+  }
+
+  return Array.from(aggregated.entries()).map(([ingredient_id, quantity_needed]) => ({
+    ingredient_id,
+    quantity_needed,
+  }));
+}
+
+/**
+ * Perform a stock deduction for sale (handles theoretical vs served logic, yield_factor, sub-recipes & dosage_multiplier).
  * Returns the deducted items and warnings.
  */
 export async function processSaleDeduction(
@@ -315,21 +378,14 @@ export async function processSaleDeduction(
 
   for (const item of items) {
     const { recipe_id, quantity: itemQty } = item;
-    const qtySold = new Decimal(itemQty);
-    const qtyServedVal = item.quantity_served !== undefined ? new Decimal(item.quantity_served) : qtySold;
+    const dosageMultiplier = new Decimal(item.dosage_multiplier ?? 1);
+    const qtySold = new Decimal(itemQty).times(dosageMultiplier);
+    const qtyServedVal = item.quantity_served !== undefined
+      ? new Decimal(item.quantity_served).times(dosageMultiplier)
+      : qtySold;
 
-    // Fetch recipe ingredients
-    let recipeIngs: any[];
-
-    if (isDemoMode) {
-      recipeIngs = demoDb.recipe_ingredients.filter((ri: any) => ri.recipe_id === recipe_id);
-    } else {
-      const ingRes = await clientOrDb.query(
-        'SELECT ingredient_id, quantity_needed FROM recipe_ingredients WHERE recipe_id = $1 AND tenant_id = $2',
-        [recipe_id, tid]
-      );
-      recipeIngs = ingRes.rows;
-    }
+    // Fetch expanded recipe ingredients (with yield_factor + nested sub-recipes)
+    const recipeIngs = await expandRecipeIngredients(clientOrDb, recipe_id, tid);
 
     for (const recipeIng of recipeIngs) {
       const ingredientId = recipeIng.ingredient_id;

@@ -34,10 +34,21 @@ async function resolveItemProduct(
   tenantId: number,
   unmappedProducts: string[],
   mappingWarnings: string[]
-): Promise<{ recipe_id: number | null; resolved: boolean; reason?: 'unmapped' | 'ignored' | 'missing_id' }> {
+): Promise<{
+  recipe_id: number | null;
+  resolved: boolean;
+  reason?: 'unmapped' | 'ignored' | 'missing_id';
+  dosage_multiplier?: number;
+  department_id?: number | null;
+}> {
   // If recipe_id is already provided, use it directly (backward compatibility)
   if (item.recipe_id) {
-    return { recipe_id: item.recipe_id, resolved: true };
+    return {
+      recipe_id: item.recipe_id,
+      resolved: true,
+      dosage_multiplier: item.dosage_multiplier ?? 1,
+      department_id: item.department_id ?? null,
+    };
   }
 
   // If external_product_id is provided, resolve via mapping
@@ -45,7 +56,12 @@ async function resolveItemProduct(
     const result = await resolveExternalProductId(tenantId, connectorType, item.external_product_id);
 
     if (result.mapping_status === 'mapped' && result.mepos_product_id) {
-      return { recipe_id: result.mepos_product_id, resolved: true };
+      return {
+        recipe_id: result.mepos_product_id,
+        resolved: true,
+        dosage_multiplier: result.dosage_multiplier,
+        department_id: result.department_id,
+      };
     }
 
     // Product is unmapped or ignored - block this item
@@ -107,9 +123,9 @@ export async function syncTickets(
       // Resolve items via mapping
       const resolvedItems: any[] = [];
       for (const item of items) {
-        const { recipe_id, resolved, reason } = await resolveItemProduct(item, connectorType, tid, unmappedProducts, warnings);
+        const { recipe_id, resolved, reason, dosage_multiplier } = await resolveItemProduct(item, connectorType, tid, unmappedProducts, warnings);
         if (resolved && recipe_id) {
-          resolvedItems.push({ ...item, recipe_id });
+          resolvedItems.push({ ...item, recipe_id, dosage_multiplier: item.dosage_multiplier ?? dosage_multiplier ?? 1 });
         } else if (reason === 'unmapped' && item.external_product_id) {
           await queuePendingSalesItem({
             tenantId: tid,
@@ -208,9 +224,9 @@ export async function syncTickets(
       // Resolve items via mapping
       const resolvedItems: any[] = [];
       for (const item of items) {
-        const { recipe_id, resolved, reason } = await resolveItemProduct(item, connectorType, tid, unmappedProducts, warnings);
+        const { recipe_id, resolved, reason, dosage_multiplier } = await resolveItemProduct(item, connectorType, tid, unmappedProducts, warnings);
         if (resolved && recipe_id) {
-          resolvedItems.push({ ...item, recipe_id });
+          resolvedItems.push({ ...item, recipe_id, dosage_multiplier: item.dosage_multiplier ?? dosage_multiplier ?? 1 });
         } else if (reason === 'unmapped' && item.external_product_id) {
           await queuePendingSalesItem({
             tenantId: tid,

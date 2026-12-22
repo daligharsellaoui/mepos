@@ -15,6 +15,7 @@ import {
   updateRecipe,
   deleteRecipe,
   saveRecipeIngredients,
+  saveRecipeSubRecipes,
   getAllStocks,
   getAllMovements,
   adjustStock,
@@ -226,7 +227,23 @@ router.post('/recipes/:id/ingredients', async (req: Request, res: Response) => {
     await saveRecipeIngredients(id, ingredients, req.tenantId);
     res.json({ status: 'success', message: 'Ingrédients de la recette mis à jour.' });
   } catch (error: any) {
-    res.status(500).json({ status: 'error', message: error.message });
+    res.status(400).json({ status: 'error', message: error.message });
+  }
+});
+
+router.post('/recipes/:id/sub-recipes', async (req: Request, res: Response) => {
+  const id = parseInt(req.params.id, 10);
+  const { sub_recipes } = req.body;
+
+  if (!sub_recipes || !Array.isArray(sub_recipes)) {
+    return res.status(400).json({ status: 'error', message: 'Tableau sub_recipes requis.' });
+  }
+
+  try {
+    await saveRecipeSubRecipes(id, sub_recipes, req.tenantId);
+    res.json({ status: 'success', message: 'Sous-recettes mises à jour.' });
+  } catch (error: any) {
+    res.status(400).json({ status: 'error', message: error.message });
   }
 });
 
